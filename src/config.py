@@ -26,10 +26,11 @@ class Settings(BaseSettings):
     DEBUG: bool = False
 
     # -- Database --------------------------------------------------------
-    DATABASE_URL: str = "sqlite+aiosqlite:///./app.db"
-    DATABASE_ECHO: bool = False
-    # Off by default: Alembic is the single source of truth for the schema.
-    # Enabling `create_all` makes migrations fail with "table already exists".
+    # Tortoise URL format: sqlite://<path>, postgres://user:pass@host:port/db
+    DATABASE_URL: str = "sqlite://./app.db"
+    # Off by default: the tortoise CLI is the single source of truth for the schema.
+    # Enabling `generate_schemas` locally makes migrations fail with
+    # "table already exists" on the next `tortoise migrate`.
     AUTO_CREATE_TABLES: bool = False
 
     # -- Pagination ------------------------------------------------------

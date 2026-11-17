@@ -8,7 +8,7 @@ from src.auth.dependencies import CurrentUser
 from src.exceptions import HTTP_422_UNPROCESSABLE, ErrorResponse
 from src.pagination import PaginatedResponse, Pagination
 from src.posts.constants import PostStatus
-from src.posts.dependencies import DbSession, OwnedPost, valid_post_id
+from src.posts.dependencies import OwnedPost, valid_post_id
 from src.posts.models import Post
 from src.posts.schemas import PostCreate, PostRead, PostSummary, PostUpdate
 from src.posts.service import (
@@ -34,8 +34,8 @@ PostDep = Annotated[Post, Depends(valid_post_id)]
         HTTP_422_UNPROCESSABLE: {"model": ErrorResponse, "description": "Validation error"},
     },
 )
-async def create(payload: PostCreate, current_user: CurrentUser, session: DbSession) -> object:
-    return await create_post(session, current_user.id, payload)
+async def create(payload: PostCreate, current_user: CurrentUser) -> object:
+    return await create_post(current_user.id, payload)
 
 
 @router.get(
@@ -45,11 +45,10 @@ async def create(payload: PostCreate, current_user: CurrentUser, session: DbSess
     description="Returns one page of posts plus the total number of matching rows.",
 )
 async def index(
-    session: DbSession,
     params: Pagination,
     post_status: Annotated[PostStatus | None, Query(alias="status")] = None,
 ) -> dict:
-    rows, total = await list_posts(session, params=params, status=post_status)
+    rows, total = await list_posts(params=params, status=post_status)
     return {"items": rows, "total": total, "page": params.page, "page_size": params.page_size}
 
 
@@ -61,8 +60,8 @@ async def index(
         status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse, "description": "Not authenticated"},
     },
 )
-async def my_posts(current_user: CurrentUser, session: DbSession, params: Pagination) -> dict:
-    rows, total = await list_posts(session, params=params, author_id=current_user.id)
+async def my_posts(current_user: CurrentUser, params: Pagination) -> dict:
+    rows, total = await list_posts(params=params, author_id=current_user.id)
     return {"items": rows, "total": total, "page": params.page, "page_size": params.page_size}
 
 
@@ -88,8 +87,8 @@ async def show(post: PostDep) -> object:
         status.HTTP_409_CONFLICT: {"model": ErrorResponse, "description": "Post is archived"},
     },
 )
-async def update(payload: PostUpdate, post: OwnedPost, session: DbSession) -> object:
-    return await update_post(session, post, payload)
+async def update(payload: PostUpdate, post: OwnedPost) -> object:
+    return await update_post(post, payload)
 
 
 @router.delete(
@@ -101,8 +100,8 @@ async def update(payload: PostUpdate, post: OwnedPost, session: DbSession) -> ob
         status.HTTP_404_NOT_FOUND: {"model": ErrorResponse, "description": "Post not found"},
     },
 )
-async def remove(post: OwnedPost, session: DbSession) -> Response:
-    await delete_post(session, post)
+async def remove(post: OwnedPost) -> Response:
+    await delete_post(post)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -113,6 +112,6 @@ async def remove(post: OwnedPost, session: DbSession) -> Response:
         status.HTTP_404_NOT_FOUND: {"model": ErrorResponse, "description": "Post not found"},
     },
 )
-async def track_view(post: PostDep, session: DbSession) -> dict:
-    await increment_view_count(session, post.id)
+async def track_view(post: PostDep) -> dict:
+    await increment_view_count(post.id)
     return {"message": "View recorded."}

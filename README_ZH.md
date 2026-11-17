@@ -26,7 +26,7 @@
     - [如果必须使用同步SDK，请在线程池中运行它。](#如果必须使用同步sdk请在线程池中运行它)
     - [ValueErrors可能会变成Pydantic ValidationError](#valueerrors可能会变成pydantic-validationerror)
     - [文档](#文档)
-    - [迁移工具Alembic](#迁移工具alembic)
+    - [迁移工具Tortoise CLI](#迁移工具tortoise-cli)
     - [设置数据库键命名约定](#设置数据库键命名约定)
     - [SQL优先，Pydantic次之](#sql优先pydantic次之)
     - [从一开始就设置异步测试客户端](#从一开始就设置异步测试客户端)
@@ -43,7 +43,7 @@
 
 ```
 fastapi-project
-├── alembic/
+├── migrations/  # Tortoise 原生迁移（tortoise CLI）
 ├── src
 │   ├── auth
 │   │   ├── router.py
@@ -90,7 +90,7 @@ fastapi-project
 ├── .env
 ├── .gitignore
 ├── logging.ini
-└── alembic.ini
+└── pyproject.toml  # [tool.tortoise] 将 CLI 指向 TORTOISE_ORM
 ```
 
 
@@ -678,30 +678,32 @@ async def documented_route():
 
 **设置数据库键命名约定**
 
-根据数据库的约定显式设置索引命名比使用sqlalchemy的默认命名方式更好。
+使用 Tortoise 时，命名约定直接在模型层面落实，而不是通过元数据命名映射：
 
-```jsx
-from sqlalchemy import MetaData
+```python
+from tortoise import fields
+from tortoise.indexes import Index
 
-POSTGRES_INDEXES_NAMING_CONVENTION = {
-    "ix": "%(column_0_label)s_idx",
-    "uq": "%(table_name)s_%(column_0_name)s_key",
-    "ck": "%(table_name)s_%(constraint_name)s_check",
-    "fk": "%(table_name)s_%(column_0_name)s_fkey",
-    "pk": "%(table_name)s_pkey",
-}
-metadata = MetaData(naming_convention=POSTGRES_INDEXES_NAMING_CONVENTION)
+from src.models import BaseModel, TimestampMixin, UUIDPrimaryKeyMixin
+
+
+class Post(UUIDPrimaryKeyMixin, TimestampMixin, BaseModel):
+    title = fields.CharField(max_length=200, db_index=True)
+
+    class Meta:
+        table = "post"                                  # 固定单数 snake_case 表名
+        indexes = [Index(fields=("status", "created_at"), name="post_status_created_idx")]
 ```
 
-### 迁移工具Alembic
+### 迁移工具Tortoise CLI
 
 1. 迁移必须是静态的且可回滚的。如果你的迁移依赖于动态生成的数据，那么确保只有数据本身是动态的，而不是其结构。
-2. 生成具有描述性名称和slug的迁移。slug是必需的，应该解释所做的更改。
-3. 为新迁移设置人类可读的文件模板。我们使用`date*_*slug*.py`模式，例如`2022-08-24_post_content_idx.py`
+2. 生成具有描述性名称的迁移。用 `-n` 命名变更，例如 `0002_add_post_content_idx.py`。
 
-```
-# alembic.ini
-file_template = %%(year)d-%%(month).2d-%%(day).2d_%%(slug)s
+```shell
+uv run tortoise makemigrations -n add_post_content_idx  # 依据模型变更生成迁移
+uv run tortoise migrate                                  # 应用未执行的迁移
+uv run tortoise downgrade -1                             # 回滚上一次迁移
 ```
 
 ### 设置数据库键命名约定
@@ -724,81 +726,65 @@ file_template = %%(year)d-%%(month).2d-%%(day).2d_%%(slug)s
 - 最好在数据库中为具有嵌套对象的响应聚合JSON。
 
 ```python
-# src.posts.service
+# src/posts/service.py
+import uuid
 from typing import Any
 
 from pydantic import UUID4
-from sqlalchemy import desc, func, select, text
-from sqlalchemy.sql.functions import coalesce
+from tortoise import connections
 
-from src.database import database, posts, profiles, post_review, products
+from src.posts.models import Post
+
 
 async def get_posts(
     creator_id: UUID4, *, limit: int = 10, offset: int = 0
-) -> list[dict[str, Any]]: 
-    select_query = (
-        select(
-            (
-                posts.c.id,
-                posts.c.slug,
-                posts.c.title,
-                func.json_build_object(
-                   text("'id', profiles.id"),
-                   text("'first_name', profiles.first_name"),
-                   text("'last_name', profiles.last_name"),
-                   text("'username', profiles.username"),
-                ).label("creator"),
-            )
-        )
-        .select_from(posts.join(profiles, posts.c.owner_id == profiles.c.id))
-        .where(posts.c.owner_id == creator_id)
+) -> list[dict[str, Any]]:
+    return await (
+        Post.filter(author_id=creator_id)
+        .order_by("-created_at")
         .limit(limit)
         .offset(offset)
-        .group_by(
-            posts.c.id,
-            posts.c.type,
-            posts.c.slug,
-            posts.c.title,
-            profiles.c.id,
-            profiles.c.first_name,
-            profiles.c.last_name,
-            profiles.c.username,
-            profiles.c.avatar,
-        )
-        .order_by(
-            desc(coalesce(posts.c.updated_at, posts.c.published_at, posts.c.created_at))
-        )
+        .values("id", "title", "status", "author_id")
     )
-    
-    return await database.fetch_all(select_query)
 
-# src.posts.schemas
-from typing import Any
 
+async def get_creator_stats(creator_id: UUID4) -> list[dict[str, Any]]:
+    # 逃生舱：查询构建器表达不了的逻辑，用参数化原生 SQL。
+    conn = connections.get("default")
+    return await conn.execute_query_dict(
+        """
+        SELECT u.id AS creator_id, json_build_object('posts', count(p.id)) AS stats
+        FROM "user" u LEFT JOIN post p ON p.author_id = u.id
+        WHERE u.id = $1
+        GROUP BY u.id
+        """,
+        [creator_id],
+    )
+
+
+# src/posts/schemas.py
 from pydantic import BaseModel, UUID4
 
-   
+
 class Creator(BaseModel):
     id: UUID4
-    first_name: str
-    last_name: str
-    username: str
+    posts: int
 
-class Post(BaseModel):
+class PostRead(BaseModel):
     id: UUID4
-    slug: str
     title: str
-    creator: Creator
+    status: str
+    author_id: UUID4
 
-    
-# src.posts.router
-from fastapi import APIRouter, Depends
+
+# src/posts/router.py
+from fastapi import APIRouter
 
 router = APIRouter()
 
-@router.get("/creators/{creator_id}/posts", response_model=list[Post])
-async def get_creator_posts(creator: dict[str, Any] = Depends(valid_creator_id)):
-   posts = await service.get_posts(creator["id"])
+@router.get("/creators/{creator_id}/posts", response_model=list[PostRead])
+async def get_creator_posts(creator_id: UUID4):
+   posts = await service.get_posts(creator_id)
 
    return posts
 ```

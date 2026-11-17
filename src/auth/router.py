@@ -8,7 +8,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from src.auth.config import auth_settings
 from src.auth.constants import TokenType
-from src.auth.dependencies import CurrentUser, DbSession
+from src.auth.dependencies import CurrentUser
 from src.auth.exceptions import RefreshTokenRequired, TokenInvalid, UnsupportedGrantType
 from src.auth.models import User
 from src.auth.schemas import Message, TokenPair, UserCreate, UserRead
@@ -44,8 +44,8 @@ REFRESH_COOKIE_NAME = "refresh_token"
         },
     },
 )
-async def signup(payload: UserCreate, response: Response, session: DbSession) -> dict:
-    user = await create_user(session, payload)
+async def signup(payload: UserCreate, response: Response) -> dict:
+    user = await create_user(payload)
     return _token_response(user, response)
 
 
@@ -70,10 +70,9 @@ async def signup(payload: UserCreate, response: Response, session: DbSession) ->
 )
 async def login(
     response: Response,
-    session: DbSession,
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
 ) -> dict:
-    user = await authenticate(session, form_data.username, form_data.password)
+    user = await authenticate(form_data.username, form_data.password)
     return _token_response(user, response)
 
 
@@ -99,7 +98,6 @@ async def login(
 )
 async def refresh(
     response: Response,
-    session: DbSession,
     form_refresh_token: Annotated[str | None, Form(alias="refresh_token")] = None,
     grant_type: Annotated[str | None, Form(description="Must be 'refresh_token'")] = None,
     refresh_token: Annotated[str | None, Cookie(alias=REFRESH_COOKIE_NAME)] = None,
@@ -112,7 +110,7 @@ async def refresh(
         raise RefreshTokenRequired
 
     claims = decode_token(token, expect_type=TokenType.REFRESH)
-    user = await get_user_by_id(session, _parse_subject(claims.get("sub")))
+    user = await get_user_by_id(_parse_subject(claims.get("sub")))
     if user is None:
         raise TokenInvalid
     return _token_response(user, response)

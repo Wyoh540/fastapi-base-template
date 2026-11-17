@@ -5,14 +5,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from tortoise.contrib.fastapi import RegisterTortoise
 
 from src.auth.config import auth_settings
-from src.auth.models import User  # noqa: F401  (registers the `user` table on Base.metadata)
 from src.auth.router import router as auth_router
 from src.config import API_PREFIX, settings
-from src.database import Base, engine
+from src.database import TORTOISE_ORM
 from src.exceptions import register_exception_handlers
-from src.posts.models import Post  # noqa: F401  (registers the `post` table on Base.metadata)
 from src.posts.router import router as posts_router
 
 SHOW_DOCS_IN = {"local", "dev", "development", "staging"}
@@ -37,13 +36,15 @@ def _assert_secrets_configured() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Create tables locally for a zero-setup dev loop; dispose the engine on shutdown."""
+    """Connect the ORM for the app's lifetime; generate schemas locally for a
+    zero-setup dev loop (the tortoise CLI remains the schema source of truth)."""
     _assert_secrets_configured()
-    if settings.is_local and settings.AUTO_CREATE_TABLES:
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-    yield
-    await engine.dispose()
+    async with RegisterTortoise(
+        app,
+        config=TORTOISE_ORM,
+        generate_schemas=settings.is_local and settings.AUTO_CREATE_TABLES,
+    ):
+        yield
 
 
 def create_app() -> FastAPI:

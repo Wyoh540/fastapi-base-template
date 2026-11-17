@@ -1,21 +1,18 @@
 """Posts domain ORM models."""
 
-import uuid
+from tortoise import fields
 
-from sqlalchemy import ForeignKey, Integer, String, Text, Uuid
-from sqlalchemy.orm import Mapped, mapped_column
-
-from src.auth.models import User  # noqa: F401  (registers the `user` table for FK resolution)
-from src.models import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from src.models import BaseModel, TimestampMixin, UUIDPrimaryKeyMixin
 
 
-class Post(UUIDPrimaryKeyMixin, TimestampMixin, Base):
-    __tablename__ = "post"
-
-    title: Mapped[str] = mapped_column(String(200), index=True)
-    content: Mapped[str] = mapped_column(Text)
-    author_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("user.id", ondelete="CASCADE"), index=True
+class Post(UUIDPrimaryKeyMixin, TimestampMixin, BaseModel):
+    title = fields.CharField(max_length=200, db_index=True)
+    content = fields.TextField()
+    author = fields.ForeignKeyField(
+        "models.User", related_name="posts", on_delete=fields.OnDelete.CASCADE
     )
-    status: Mapped[str] = mapped_column(String(20), default="draft", server_default="draft")
-    view_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    status = fields.CharField(max_length=20, default="draft")
+    view_count = fields.IntField(default=0)
+
+    class Meta:
+        table = "post"

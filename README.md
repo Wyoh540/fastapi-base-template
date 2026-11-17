@@ -33,7 +33,7 @@ Here are some lessons worth sharing.
   - [ValueErrors might become Pydantic ValidationError](#valueerrors-might-become-pydantic-validationerror)
   - [Docs](#docs)
   - [Set DB keys naming conventions](#set-db-keys-naming-conventions)
-  - [Migrations. Alembic](#migrations-alembic)
+  - [Migrations. Tortoise CLI](#migrations-tortoise-cli)
   - [Set DB naming conventions](#set-db-naming-conventions)
   - [SQL-first. Pydantic-second](#sql-first-pydantic-second)
   - [Set tests client async from day 0](#set-tests-client-async-from-day-0)
@@ -48,7 +48,7 @@ Many example projects and tutorials organize projects by file type (e.g., crud, 
 The structure I found more scalable and evolvable is inspired by Netflix's [Dispatch](https://github.com/Netflix/dispatch), with some minor modifications.
 ```
 fastapi-project
-├── alembic/
+├── migrations/  # native Tortoise migrations (tortoise CLI)
 ├── src
 │   ├── auth
 │   │   ├── router.py
@@ -95,7 +95,7 @@ fastapi-project
 ├── .env
 ├── .gitignore
 ├── logging.ini
-└── alembic.ini
+└── pyproject.toml  # [tool.tortoise] points the CLI at TORTOISE_ORM
 ```
 1. Store all domain directories inside `src` folder
    1. `src/` - highest level of an app, contains common models, configs, and constants, etc.
@@ -680,26 +680,28 @@ Will generate docs like this:
 ![FastAPI Generated Custom Response Docs](images/custom_responses.png "Custom Response Docs")
 
 ### Set DB keys naming conventions
-Explicitly setting the indexes' namings according to your database's convention is preferable over sqlalchemy's. 
+With Tortoise, the naming convention is enforced at the model level rather than through a metadata naming map:
 ```python
-from sqlalchemy import MetaData
+from tortoise import fields
+from tortoise.indexes import Index
 
-POSTGRES_INDEXES_NAMING_CONVENTION = {
-    "ix": "%(column_0_label)s_idx",
-    "uq": "%(table_name)s_%(column_0_name)s_key",
-    "ck": "%(table_name)s_%(constraint_name)s_check",
-    "fk": "%(table_name)s_%(column_0_name)s_fkey",
-    "pk": "%(table_name)s_pkey",
-}
-metadata = MetaData(naming_convention=POSTGRES_INDEXES_NAMING_CONVENTION)
+from src.models import BaseModel, TimestampMixin, UUIDPrimaryKeyMixin
+
+
+class Post(UUIDPrimaryKeyMixin, TimestampMixin, BaseModel):
+    title = fields.CharField(max_length=200, db_index=True)
+
+    class Meta:
+        table = "post"                                  # pin singular snake_case table name
+        indexes = [Index(fields=("status", "created_at"), name="post_status_created_idx")]
 ```
-### Migrations. Alembic
+### Migrations. Tortoise CLI
 1. Migrations must be static and reversible. If your migrations depend on dynamically generated data, make sure only the data itself is dynamic, not its structure.
-2. Generate migrations with descriptive names and slugs. The slug is required and should explain the changes.
-3. Set a human-readable file template for new migrations. We use the `*date*_*slug*.py` pattern, e.g., `2022-08-24_post_content_idx.py`
-```
-# alembic.ini
-file_template = %%(year)d-%%(month).2d-%%(day).2d_%%(slug)s
+2. Generate migrations with descriptive names. Use `-n` to name the change, e.g., `0002_add_post_content_idx.py`.
+```shell
+uv run tortoise makemigrations -n add_post_content_idx  # generate from model changes
+uv run tortoise migrate                                  # apply pending migrations
+uv run tortoise downgrade -1                             # roll back the last migration
 ```
 ### Set DB naming conventions
 Being consistent with names is important. Some rules we followed:
@@ -716,85 +718,69 @@ Being consistent with names is important. Some rules we followed:
 - It's preferable to do all the complex joins and simple data manipulations with SQL.
 - It's preferable to aggregate JSONs in DB for responses with nested objects.
 
-For new projects, reach for SQLAlchemy 2.0's async API (`AsyncSession`, `async_sessionmaker`). The example below uses `encode/databases` for brevity — the SQL-first principle is what matters; the client is interchangeable.
+For new projects, reach for Tortoise ORM's native async API. Push shaping and aggregation into the database, and hydrate into Pydantic only at the boundary.
 ```python
-# src.posts.service
+# src/posts/service.py
+import uuid
 from typing import Any
 
 from pydantic import UUID4
-from sqlalchemy import desc, func, select, text
-from sqlalchemy.sql.functions import coalesce
+from tortoise import connections
 
-from src.database import database, posts, profiles, post_review, products
+from src.posts.models import Post
+
 
 async def get_posts(
     creator_id: UUID4, *, limit: int = 10, offset: int = 0
-) -> list[dict[str, Any]]: 
-    select_query = (
-        select(
-            (
-                posts.c.id,
-                posts.c.slug,
-                posts.c.title,
-                func.json_build_object(
-                   text("'id', profiles.id"),
-                   text("'first_name', profiles.first_name"),
-                   text("'last_name', profiles.last_name"),
-                   text("'username', profiles.username"),
-                ).label("creator"),
-            )
-        )
-        .select_from(posts.join(profiles, posts.c.owner_id == profiles.c.id))
-        .where(posts.c.owner_id == creator_id)
+) -> list[dict[str, Any]]:
+    return await (
+        Post.filter(author_id=creator_id)
+        .order_by("-created_at")
         .limit(limit)
         .offset(offset)
-        .group_by(
-            posts.c.id,
-            posts.c.type,
-            posts.c.slug,
-            posts.c.title,
-            profiles.c.id,
-            profiles.c.first_name,
-            profiles.c.last_name,
-            profiles.c.username,
-            profiles.c.avatar,
-        )
-        .order_by(
-            desc(coalesce(posts.c.updated_at, posts.c.published_at, posts.c.created_at))
-        )
+        .values("id", "title", "status", "author_id")
     )
-    
-    return await database.fetch_all(select_query)
 
-# src.posts.schemas
-from typing import Any
 
+async def get_creator_stats(creator_id: UUID4) -> list[dict[str, Any]]:
+    # Escape hatch: parameterized raw SQL for what the query builder can't express.
+    conn = connections.get("default")
+    return await conn.execute_query_dict(
+        """
+        SELECT u.id AS creator_id, json_build_object('posts', count(p.id)) AS stats
+        FROM "user" u LEFT JOIN post p ON p.author_id = u.id
+        WHERE u.id = $1
+        GROUP BY u.id
+        """,
+        [creator_id],
+    )
+
+
+# src/posts/schemas.py
 from pydantic import BaseModel, UUID4
 
-   
+
 class Creator(BaseModel):
     id: UUID4
-    first_name: str
-    last_name: str
-    username: str
+    posts: int
 
 
-class Post(BaseModel):
+class PostRead(BaseModel):
     id: UUID4
-    slug: str
     title: str
-    creator: Creator
+    status: str
+    author_id: UUID4
 
-    
-# src.posts.router
-from fastapi import APIRouter, Depends
+
+# src/posts/router.py
+from fastapi import APIRouter
 
 router = APIRouter()
 
 
-@router.get("/creators/{creator_id}/posts", response_model=list[Post])
-async def get_creator_posts(creator: dict[str, Any] = Depends(valid_creator_id)):
-   posts = await service.get_posts(creator["id"])
+@router.get("/creators/{creator_id}/posts", response_model=list[PostRead])
+async def get_creator_posts(creator_id: UUID4):
+   posts = await service.get_posts(creator_id)
 
    return posts
 ```

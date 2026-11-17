@@ -1,15 +1,15 @@
 """Auth domain ORM models."""
 
-from sqlalchemy import Boolean, String
-from sqlalchemy.orm import Mapped, mapped_column
+from tortoise import fields
 
-from src.models import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from src.models import BaseModel, TimestampMixin, UUIDPrimaryKeyMixin
 
 
-class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
-    __tablename__ = "user"
+class User(UUIDPrimaryKeyMixin, TimestampMixin, BaseModel):
+    email = fields.CharField(max_length=320, unique=True, db_index=True)
+    username = fields.CharField(max_length=64, unique=True, db_index=True)
+    password_hash = fields.CharField(max_length=255)
+    is_active = fields.BooleanField(default=True)
 
-    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
-    username: Mapped[str] = mapped_column(String(64), unique=True, index=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    class Meta:
+        table = "user"

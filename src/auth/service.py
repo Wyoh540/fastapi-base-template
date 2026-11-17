@@ -2,8 +2,7 @@
 
 import uuid
 
-from sqlalchemy import or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from tortoise.expressions import Q
 
 from src.auth.config import auth_settings
 from src.auth.exceptions import (
@@ -22,58 +21,46 @@ from src.auth.utils import (
 )
 
 
-async def get_user_by_id(session: AsyncSession, user_id: uuid.UUID) -> User | None:
-    result = await session.execute(select(User).where(User.id == user_id))
-    return result.scalar_one_or_none()
+async def get_user_by_id(user_id: uuid.UUID) -> User | None:
+    return await User.get_or_none(id=user_id)
 
 
-async def get_user_by_email(session: AsyncSession, email: str) -> User | None:
-    result = await session.execute(select(User).where(User.email == email))
-    return result.scalar_one_or_none()
+async def get_user_by_email(email: str) -> User | None:
+    return await User.get_or_none(email=email)
 
 
-async def get_user_by_identifier(session: AsyncSession, identifier: str) -> User | None:
+async def get_user_by_identifier(identifier: str) -> User | None:
     """Look a user up by email *or* username.
 
     The OAuth2 password grant calls the field ``username``; accepting both
     keeps the Swagger UI usable with whichever identifier the user remembers.
     """
-    result = await session.execute(
-        select(User).where(or_(User.email == identifier.lower(), User.username == identifier))
-    )
-    return result.scalar_one_or_none()
+    return await User.get_or_none(Q(email=identifier.lower()) | Q(username=identifier))
 
 
-async def create_user(session: AsyncSession, payload: UserCreate) -> User:
+async def create_user(payload: UserCreate) -> User:
     """Register a new user, rejecting duplicate email/username."""
     email = payload.email.lower()
-    if await get_user_by_email(session, email) is not None:
+    if await get_user_by_email(email) is not None:
         raise EmailAlreadyRegistered
 
-    existing_username = await session.execute(
-        select(User.id).where(User.username == payload.username)
-    )
-    if existing_username.scalar_one_or_none() is not None:
+    if await User.get_or_none(username=payload.username) is not None:
         raise UsernameAlreadyTaken
 
-    user = User(
+    return await User.create(
         email=email,
         username=payload.username,
         password_hash=hash_password(payload.password),
     )
-    session.add(user)
-    await session.commit()
-    await session.refresh(user)
-    return user
 
 
-async def authenticate(session: AsyncSession, identifier: str, password: str) -> User:
+async def authenticate(identifier: str, password: str) -> User:
     """Validate credentials and return the active user.
 
     ``identifier`` is the OAuth2 ``username`` field — an email address or a
     username both work.
     """
-    user = await get_user_by_identifier(session, identifier)
+    user = await get_user_by_identifier(identifier)
     if user is None or not verify_password(password, user.password_hash):
         raise InvalidCredentials
     if not user.is_active:

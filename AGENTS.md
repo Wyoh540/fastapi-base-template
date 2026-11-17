@@ -14,8 +14,8 @@ Pin to these versions or newer. Examples in this file assume them.
 | FastAPI          | 0.115     | `Annotated[T, Depends(...)]` is the idiomatic form   |
 | Pydantic         | 2.7       | v1 APIs (`json_encoders`, `.dict()`) are removed     |
 | pydantic-settings| 2.4       | Lives in a separate package since Pydantic v2        |
-| SQLAlchemy       | 2.0       | Use the async API (`AsyncSession`, `async_sessionmaker`) |
-| Alembic          | 1.13      | Async-aware migrations                               |
+| tortoise-orm     | 1.1       | Native async ORM; ships its own migrations CLI       |
+| tzdata           | 2024.1    | Zone database on Windows (`zoneinfo` has none)       |
 | httpx            | 0.27      | Use `ASGITransport` for in-process tests             |
 | PyJWT            | 2.9       | Use this, not the unmaintained `python-jose`         |
 | ruff             | 0.6       | Replaces black, isort, autoflake                     |
@@ -29,7 +29,7 @@ src/
 ├── {domain}/           # e.g., auth/, posts/, aws/
 │   ├── router.py       # API endpoints
 │   ├── schemas.py      # Pydantic models
-│   ├── models.py       # SQLAlchemy ORM models
+│   ├── models.py       # Tortoise ORM models
 │   ├── service.py      # Business logic
 │   ├── dependencies.py # Route dependencies
 │   ├── config.py       # Domain-scoped BaseSettings
@@ -37,11 +37,13 @@ src/
 │   ├── exceptions.py   # Domain-specific exceptions
 │   └── utils.py        # Helper functions
 ├── config.py           # Global BaseSettings
-├── models.py           # Shared Pydantic / ORM bases
+├── models.py           # Shared Tortoise bases / mixins
 ├── exceptions.py       # Global exceptions
-├── database.py         # Async engine + session factory
+├── database.py         # TORTOISE_ORM config (connections + app registry)
 └── main.py             # FastAPI app + lifespan
 ```
+
+Migrations live in `migrations/` at the repo root, next to `src/`.
 
 **Cross-domain imports**: always use the explicit module name. Never `from src.auth import *`.
 
@@ -233,21 +235,51 @@ def decode_token(token: str) -> dict:
         raise InvalidCredentials() from exc
 ```
 
-## Database — SQLAlchemy 2.0 async
+## Database — Tortoise ORM (native async)
 
-Prefer SQLAlchemy 2.0's async API. `encode/databases` is in maintenance mode — don't pick it for new projects.
+Use Tortoise ORM's native async API. There is **no session dependency**: the
+ORM holds a global connection pool, so services query models directly.
 
 ```python
 # src/database.py
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from tortoise.config import AppConfig, DBUrlConfig, TortoiseConfig
 
-engine = create_async_engine(str(settings.DATABASE_URL), pool_pre_ping=True)
-SessionFactory = async_sessionmaker(engine, expire_on_commit=False)
+from src.config import settings
 
+TORTOISE_ORM = TortoiseConfig(
+    connections={"default": DBUrlConfig(url=settings.DATABASE_URL)},
+    apps={
+        "models": AppConfig(
+            models=["src.auth.models", "src.posts.models"],
+            default_connection="default",
+            migrations="migrations",
+        )
+    },
+    use_tz=True,
+    timezone="UTC",
+)
+```
 
-async def get_db() -> AsyncSession:
-    async with SessionFactory() as session:
-        yield session
+Wire the lifespan once — `RegisterTortoise` initializes on startup and closes
+connections on shutdown:
+
+```python
+# src/main.py
+from tortoise.contrib.fastapi import RegisterTortoise
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async with RegisterTortoise(app, config=TORTOISE_ORM, generate_schemas=False):
+        yield
+```
+
+```python
+# Don't — session injection is an SQLAlchemy pattern; Tortoise doesn't need it
+async def create_post(session: AsyncSession, payload: PostCreate) -> Post: ...
+
+# DO — query models directly, no session threading through the call stack
+async def create_post(payload: PostCreate, author_id: uuid.UUID) -> Post:
+    return await Post.create(title=payload.title, author_id=author_id)
 ```
 
 ### Naming conventions
@@ -256,24 +288,25 @@ async def get_db() -> AsyncSession:
 - Group with prefix: `payment_account`, `payment_bill`
 - `_at` suffix for `datetime`, `_date` suffix for `date`
 - Use the same FK column name everywhere it appears (`profile_id`, not `user_id` in some tables and `profile_id` in others)
+- Pin the table name explicitly with `Meta.table` — don't rely on the class-name default
 
 ### Index naming convention
 ```python
-from sqlalchemy import MetaData
+from tortoise import fields
+from tortoise.indexes import Index
 
-POSTGRES_INDEXES_NAMING_CONVENTION = {
-    "ix": "%(column_0_label)s_idx",
-    "uq": "%(table_name)s_%(column_0_name)s_key",
-    "ck": "%(table_name)s_%(constraint_name)s_check",
-    "fk": "%(table_name)s_%(column_0_name)s_fkey",
-    "pk": "%(table_name)s_pkey",
-}
-metadata = MetaData(naming_convention=POSTGRES_INDEXES_NAMING_CONVENTION)
+class Post(BaseModel):
+    title = fields.CharField(max_length=200, db_index=True)
+
+    class Meta:
+        table = "post"
+        indexes = [Index(fields=("status", "created_at"), name="post_status_created_idx")]
 ```
 
 ### SQL-first, Pydantic-second
 - Do joins, aggregation, and JSON shaping in SQL — Postgres is faster than CPython at this.
 - Hydrate the result into Pydantic only for response validation, not for transformation.
+- Escape hatch for what the query builder can't express: `connections.get("default").execute_query_dict(sql, params)`.
 
 ## Background work — BackgroundTasks vs Celery
 
@@ -349,15 +382,19 @@ One test directory per domain package — `src/auth/` is covered by `tests/auth/
 (`tests/pagination/` for `src/pagination.py`); root-level app concerns (health probes)
 stay in `tests/`. Shared fixtures live in the top-level `tests/conftest.py`.
 
-## Migrations (Alembic)
+## Migrations (native Tortoise CLI)
 
 - Migrations must be static and reversible.
-- Use the async template: `alembic init -t async alembic`
-- Descriptive filenames:
-  ```ini
-  # alembic.ini
-  file_template = %%(year)d-%%(month).2d-%%(day).2d_%%(slug)s
+- No init needed beyond `[tool.tortoise]` in `pyproject.toml`; migration
+  packages live in `migrations/` (`AppConfig(migrations="migrations")`).
+- Descriptive names via `-n`:
+  ```shell
+  uv run tortoise makemigrations -n add_post_content_idx
+  uv run tortoise migrate
+  uv run tortoise downgrade -1
   ```
+- In tests, initialize the ORM manually (`Tortoise.init` + `generate_schemas`)
+  — `ASGITransport` does not run the app lifespan.
   → `2026-04-14_add_post_content_idx.py`
 
 ## API documentation
@@ -424,11 +461,12 @@ seen agents introduce.
 | `def get_user(id: int = Depends(...))` (default-arg form) | Legacy; gotchas with default values. | `user: Annotated[User, Depends(...)]`. |
 | Catching `Exception` around a route's body | Hides bugs and turns 500s into silent 200s. | Catch the specific exception class; raise `HTTPException` with a meaningful status. |
 | `BackgroundTasks` for anything you'd page on | No retry, dies with the worker. | Use Celery / Arq / RQ. |
-| Calling a sync ORM session inside `async def` | Blocks the loop, may deadlock the pool. | Use `AsyncSession`. |
+| Calling a sync DB driver inside `async def` | Blocks the loop, may deadlock the pool. | Use Tortoise's async API (`await Post.create(...)` / `await Post.filter(...)`). |
+| Threading a `session` argument through services/routers | Tortoise has no session objects; it's a leftover of the SQLAlchemy pattern. | Query the model directly (`Post.filter(...)`, `Post.get_or_none(...)`). |
 | Returning a Pydantic model and *also* setting `response_model=` to that same class | Model gets constructed twice (validate + serialize). | Either return a `dict`/ORM row and let `response_model` validate, or drop `response_model` and trust the return type. |
 | Importing across domains via deep paths (`from src.auth.service.user import ...`) | Tight coupling, hard to refactor. | `from src.auth import service as auth_service`. |
 | Reusing one `BaseSettings` for the whole app | Hard to reason about, every domain reads every var. | One `BaseSettings` per domain. |
-| Mocking the database in integration tests | Mock/prod divergence eventually fires in prod. | Use a real DB (testcontainers, ephemeral schema) and `dependency_overrides` for auth/external services. |
+| Mocking the database in integration tests | Mock/prod divergence eventually fires in prod. | Use a real DB (in-memory SQLite via `Tortoise.init`, or testcontainers) and `dependency_overrides` for auth/external services. |
 
 ## Quick reference
 
@@ -447,7 +485,9 @@ seen agents introduce.
 | Fire-and-forget short task           | `BackgroundTasks`                                 |
 | Reliable / scheduled / heavy task    | Celery / Arq / RQ                                 |
 | JWT decode                           | `PyJWT` (`import jwt`)                            |
-| Async DB                             | SQLAlchemy 2.0 async (`AsyncSession`)             |
+| Async DB                             | Tortoise ORM (`await Post.filter(...)`)           |
+| ORM lifespan wiring                  | `RegisterTortoise(app, config=TORTOISE_ORM)`      |
+| Schema migrations                    | `tortoise makemigrations` / `tortoise migrate`    |
 | HTTP test client                     | `httpx.AsyncClient` + `ASGITransport`             |
 | Swap dep in tests                    | `app.dependency_overrides[dep] = fake`            |
 | Lint + format                        | `ruff check --fix` + `ruff format`                |
