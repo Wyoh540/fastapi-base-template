@@ -11,13 +11,7 @@ from src.posts.constants import PostStatus
 from src.posts.dependencies import OwnedPost, valid_post_id
 from src.posts.models import Post
 from src.posts.schemas import PostCreate, PostRead, PostSummary, PostUpdate
-from src.posts.service import (
-    create_post,
-    delete_post,
-    increment_view_count,
-    list_posts,
-    update_post,
-)
+from src.posts.service import PostService
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
@@ -35,7 +29,7 @@ PostDep = Annotated[Post, Depends(valid_post_id)]
     },
 )
 async def create(payload: PostCreate, current_user: CurrentUser) -> object:
-    return await create_post(current_user.id, payload)
+    return await PostService.create_post(current_user.id, payload)
 
 
 @router.get(
@@ -48,7 +42,7 @@ async def index(
     params: Pagination,
     post_status: Annotated[PostStatus | None, Query(alias="status")] = None,
 ) -> dict:
-    rows, total = await list_posts(params=params, status=post_status)
+    rows, total = await PostService.list_posts(params=params, status=post_status)
     return {"items": rows, "total": total, "page": params.page, "page_size": params.page_size}
 
 
@@ -61,7 +55,7 @@ async def index(
     },
 )
 async def my_posts(current_user: CurrentUser, params: Pagination) -> dict:
-    rows, total = await list_posts(params=params, author_id=current_user.id)
+    rows, total = await PostService.list_posts(params=params, author_id=current_user.id)
     return {"items": rows, "total": total, "page": params.page, "page_size": params.page_size}
 
 
@@ -88,7 +82,7 @@ async def show(post: PostDep) -> object:
     },
 )
 async def update(payload: PostUpdate, post: OwnedPost) -> object:
-    return await update_post(post, payload)
+    return await PostService.update_post(post, payload)
 
 
 @router.delete(
@@ -101,7 +95,7 @@ async def update(payload: PostUpdate, post: OwnedPost) -> object:
     },
 )
 async def remove(post: OwnedPost) -> Response:
-    await delete_post(post)
+    await PostService.delete_post(post)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -113,5 +107,5 @@ async def remove(post: OwnedPost) -> Response:
     },
 )
 async def track_view(post: PostDep) -> dict:
-    await increment_view_count(post.id)
+    await PostService.increment_view_count(post.id)
     return {"message": "View recorded."}

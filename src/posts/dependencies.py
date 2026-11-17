@@ -9,14 +9,14 @@ from src.auth.dependencies import valid_user
 from src.auth.models import User
 from src.posts.exceptions import NotPostOwner, PostNotFound
 from src.posts.models import Post
-from src.posts.service import get_post
+from src.posts.service import PostService
 
 ValidPostId = Annotated[uuid.UUID, Path(description="Post identifier")]
 
 
 async def valid_post_id(post_id: ValidPostId) -> Post:
     """Load a post by id, raising ``PostNotFound`` when missing."""
-    post = await get_post(post_id)
+    post = await PostService.get_post(post_id)
     if post is None:
         raise PostNotFound
     return post

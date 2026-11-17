@@ -92,7 +92,7 @@ from src.pagination import PaginatedResponse, Pagination
 
 @router.get("", response_model=PaginatedResponse[PostSummary])
 async def index(params: Pagination) -> dict:
-    rows, total = await list_posts(params=params)
+    rows, total = await PostService.list_posts(params=params)
     return {"items": rows, "total": total, "page": params.page, "page_size": params.page_size}
 ```
 

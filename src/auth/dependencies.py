@@ -9,7 +9,7 @@ from fastapi.security import OAuth2PasswordBearer
 from src.auth.constants import TokenType
 from src.auth.exceptions import TokenInvalid
 from src.auth.models import User
-from src.auth.service import get_user_by_id
+from src.auth.service import AuthService
 from src.auth.utils import decode_token
 from src.config import API_PREFIX
 
@@ -39,7 +39,7 @@ async def valid_user(token_data: Annotated[dict, Depends(parse_jwt_data)]) -> Us
     except (TypeError, ValueError) as exc:
         raise TokenInvalid from exc
 
-    user = await get_user_by_id(user_id)
+    user = await AuthService.get_user_by_id(user_id)
     if user is None:
         raise TokenInvalid
     return user

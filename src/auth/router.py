@@ -12,13 +12,7 @@ from src.auth.dependencies import CurrentUser
 from src.auth.exceptions import RefreshTokenRequired, TokenInvalid, UnsupportedGrantType
 from src.auth.models import User
 from src.auth.schemas import Message, TokenPair, UserCreate, UserRead
-from src.auth.service import (
-    access_token_ttl_seconds,
-    authenticate,
-    create_user,
-    get_user_by_id,
-    issue_token_pair,
-)
+from src.auth.service import AuthService
 from src.auth.utils import decode_token
 from src.exceptions import HTTP_422_UNPROCESSABLE, ErrorResponse
 
@@ -45,7 +39,7 @@ REFRESH_COOKIE_NAME = "refresh_token"
     },
 )
 async def signup(payload: UserCreate, response: Response) -> dict:
-    user = await create_user(payload)
+    user = await AuthService.create_user(payload)
     return _token_response(user, response)
 
 
@@ -72,7 +66,7 @@ async def login(
     response: Response,
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
 ) -> dict:
-    user = await authenticate(form_data.username, form_data.password)
+    user = await AuthService.authenticate(form_data.username, form_data.password)
     return _token_response(user, response)
 
 
@@ -110,7 +104,7 @@ async def refresh(
         raise RefreshTokenRequired
 
     claims = decode_token(token, expect_type=TokenType.REFRESH)
-    user = await get_user_by_id(_parse_subject(claims.get("sub")))
+    user = await AuthService.get_user_by_id(_parse_subject(claims.get("sub")))
     if user is None:
         raise TokenInvalid
     return _token_response(user, response)
@@ -138,7 +132,7 @@ async def logout(response: Response) -> dict:
 
 
 def _token_response(user: User, response: Response) -> dict:
-    access_token, refresh_token = issue_token_pair(user)
+    access_token, refresh_token = AuthService.issue_token_pair(user)
     response.set_cookie(
         key=REFRESH_COOKIE_NAME,
         value=refresh_token,
@@ -152,7 +146,7 @@ def _token_response(user: User, response: Response) -> dict:
         "access_token": access_token,
         "refresh_token": refresh_token,
         "token_type": "bearer",
-        "expires_in": access_token_ttl_seconds(),
+        "expires_in": AuthService.access_token_ttl_seconds(),
     }
 
 
