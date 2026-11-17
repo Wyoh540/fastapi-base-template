@@ -17,13 +17,6 @@ class ErrorResponse(BaseModel):
     details: Any | None = None
 
 
-# Starlette renamed the 422 constant in 1.10. Resolve it defensively so the
-# project keeps working on both older and newer Starlette releases.
-HTTP_422_UNPROCESSABLE: int = (
-    getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", None) or status.HTTP_422_UNPROCESSABLE_ENTITY
-)
-
-
 class AppError(Exception):
     """Base class for every domain-agnostic application error.
 
@@ -87,7 +80,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def _handle_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
         """Render FastAPI's own 422s in the same envelope as domain errors."""
         return JSONResponse(
-            status_code=HTTP_422_UNPROCESSABLE,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content={
                 "code": "validation_error",
                 "message": "Request validation failed.",

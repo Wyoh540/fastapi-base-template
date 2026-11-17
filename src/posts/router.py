@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from src.auth.dependencies import CurrentUser
-from src.exceptions import HTTP_422_UNPROCESSABLE, ErrorResponse
+from src.exceptions import ErrorResponse
 from src.pagination import PaginatedResponse, Pagination
 from src.posts.constants import PostStatus
 from src.posts.dependencies import OwnedPost, valid_post_id
@@ -25,7 +25,10 @@ PostDep = Annotated[Post, Depends(valid_post_id)]
     summary="Create a post",
     responses={
         status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse, "description": "Not authenticated"},
-        HTTP_422_UNPROCESSABLE: {"model": ErrorResponse, "description": "Validation error"},
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ErrorResponse,
+            "description": "Validation error",
+        },
     },
 )
 async def create(payload: PostCreate, current_user: CurrentUser) -> object:

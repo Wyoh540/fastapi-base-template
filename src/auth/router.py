@@ -14,7 +14,7 @@ from src.auth.models import User
 from src.auth.schemas import Message, TokenPair, UserCreate, UserRead
 from src.auth.service import AuthService
 from src.auth.utils import decode_token
-from src.exceptions import HTTP_422_UNPROCESSABLE, ErrorResponse
+from src.exceptions import ErrorResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -32,7 +32,7 @@ REFRESH_COOKIE_NAME = "refresh_token"
             "model": ErrorResponse,
             "description": "Email or username already taken",
         },
-        HTTP_422_UNPROCESSABLE: {
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": ErrorResponse,
             "description": "Validation error",
         },
@@ -56,7 +56,7 @@ async def signup(payload: UserCreate, response: Response) -> dict:
             "model": ErrorResponse,
             "description": "Invalid credentials",
         },
-        HTTP_422_UNPROCESSABLE: {
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": ErrorResponse,
             "description": "Missing form fields",
         },

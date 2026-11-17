@@ -11,7 +11,8 @@ Pin to these versions or newer. Examples in this file assume them.
 | Dependency       | Minimum   | Notes                                                |
 |------------------|-----------|------------------------------------------------------|
 | Python           | 3.11      | Required for `StrEnum` and `X \| Y` union syntax     |
-| FastAPI          | 0.115     | `Annotated[T, Depends(...)]` is the idiomatic form   |
+| FastAPI          | 0.162     | `Annotated[T, Depends(...)]` is the idiomatic form   |
+| starlette        | 1.10      | RFC 9110 status names (`HTTP_422_UNPROCESSABLE_CONTENT`) |
 | Pydantic         | 2.7       | v1 APIs (`json_encoders`, `.dict()`) are removed     |
 | pydantic-settings| 2.4       | Lives in a separate package since Pydantic v2        |
 | tortoise-orm     | 1.1       | Native async ORM; ships its own migrations CLI       |

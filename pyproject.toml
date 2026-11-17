@@ -5,7 +5,8 @@ description = "Reference FastAPI application following the fastapi-best-practice
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.115",
+    "fastapi>=0.162",
+    "starlette>=1.10",
     "pydantic>=2.7",
     "pydantic-settings>=2.4",
     "email-validator>=2.2",
