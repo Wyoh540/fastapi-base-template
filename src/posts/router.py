@@ -1,4 +1,4 @@
-"""Posts domain HTTP endpoints."""
+"""文章领域的 HTTP 接口。"""
 
 from typing import Annotated
 
@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 
 from src.auth.dependencies import CurrentUser
 from src.exceptions import ErrorResponse
-from src.pagination import PaginatedResponse, Pagination
+from src.pagination import PaginatedResponse, Pagination, PaginationParams
 from src.posts.constants import PostStatus
 from src.posts.dependencies import OwnedPost, valid_post_id
 from src.posts.models import Post
@@ -16,6 +16,10 @@ from src.posts.service import PostService
 router = APIRouter(prefix="/posts", tags=["posts"])
 
 PostDep = Annotated[Post, Depends(valid_post_id)]
+
+
+def _paginated_response(rows: list[Post], total: int, params: PaginationParams) -> dict:
+    return {"items": rows, "total": total, "page": params.page, "page_size": params.page_size}
 
 
 @router.post(
@@ -46,7 +50,7 @@ async def index(
     post_status: Annotated[PostStatus | None, Query(alias="status")] = None,
 ) -> dict:
     rows, total = await PostService.list_posts(params=params, status=post_status)
-    return {"items": rows, "total": total, "page": params.page, "page_size": params.page_size}
+    return _paginated_response(rows, total, params)
 
 
 @router.get(
@@ -59,7 +63,7 @@ async def index(
 )
 async def my_posts(current_user: CurrentUser, params: Pagination) -> dict:
     rows, total = await PostService.list_posts(params=params, author_id=current_user.id)
-    return {"items": rows, "total": total, "page": params.page, "page_size": params.page_size}
+    return _paginated_response(rows, total, params)
 
 
 @router.get(

@@ -1,4 +1,4 @@
-"""Reusable FastAPI dependencies for the posts domain."""
+"""文章领域可复用的 FastAPI 依赖。"""
 
 import uuid
 from typing import Annotated
@@ -15,7 +15,7 @@ ValidPostId = Annotated[uuid.UUID, Path(description="Post identifier")]
 
 
 async def valid_post_id(post_id: ValidPostId) -> Post:
-    """Load a post by id, raising ``PostNotFound`` when missing."""
+    """按 ID 加载文章，不存在则抛出 ``PostNotFound``。"""
     post = await PostService.get_post(post_id)
     if post is None:
         raise PostNotFound
@@ -26,11 +26,7 @@ async def valid_owned_post(
     post: Annotated[Post, Depends(valid_post_id)],
     current_user: Annotated[User, Depends(valid_user)],
 ) -> Post:
-    """Chain the ownership check on top of :func:`valid_post_id`.
-
-    Because FastAPI caches dependencies per request, ``valid_post_id`` runs
-    exactly once even though both dependencies are declared here.
-    """
+    """在 ``valid_post_id`` 之上追加作者校验；依赖按请求缓存，前者只执行一次。"""
     if post.author_id != current_user.id:
         raise NotPostOwner
     return post

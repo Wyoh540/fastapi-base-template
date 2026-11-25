@@ -1,4 +1,4 @@
-"""Auth domain business logic."""
+"""认证领域的业务逻辑。"""
 
 import uuid
 
@@ -22,12 +22,7 @@ from src.auth.utils import (
 
 
 class AuthService:
-    """Static service facade for the auth domain.
-
-    Grouping the operations on a class (rather than loose module functions)
-    gives call sites a single import point — ``AuthService`` — and keeps the
-    domain's API discoverable and reusable across routers and other domains.
-    """
+    """认证领域的静态服务门面，提供统一调用入口。"""
 
     @staticmethod
     async def get_user_by_id(user_id: uuid.UUID) -> User | None:
@@ -39,16 +34,12 @@ class AuthService:
 
     @staticmethod
     async def get_user_by_identifier(identifier: str) -> User | None:
-        """Look a user up by email *or* username.
-
-        The OAuth2 password grant calls the field ``username``; accepting both
-        keeps the Swagger UI usable with whichever identifier the user remembers.
-        """
+        """按邮箱或用户名查找用户，兼容 OAuth2 的 ``username`` 字段。"""
         return await User.get_or_none(Q(email=identifier.lower()) | Q(username=identifier))
 
     @staticmethod
     async def create_user(payload: UserCreate) -> User:
-        """Register a new user, rejecting duplicate email/username."""
+        """注册新用户，拒绝重复的邮箱或用户名。"""
         email = payload.email.lower()
         if await AuthService.get_user_by_email(email) is not None:
             raise EmailAlreadyRegistered
@@ -64,11 +55,7 @@ class AuthService:
 
     @staticmethod
     async def authenticate(identifier: str, password: str) -> User:
-        """Validate credentials and return the active user.
-
-        ``identifier`` is the OAuth2 ``username`` field — an email address or a
-        username both work.
-        """
+        """校验凭据并返回已激活用户；``identifier`` 可为邮箱或用户名。"""
         user = await AuthService.get_user_by_identifier(identifier)
         if user is None or not verify_password(password, user.password_hash):
             raise InvalidCredentials
@@ -78,7 +65,7 @@ class AuthService:
 
     @staticmethod
     def issue_token_pair(user: User) -> tuple[str, str]:
-        """Return an ``(access_token, refresh_token)`` pair for ``user``."""
+        """为用户签发 ``(access_token, refresh_token)`` 令牌对。"""
         subject = str(user.id)
         claims = {"email": user.email, "username": user.username}
         return (

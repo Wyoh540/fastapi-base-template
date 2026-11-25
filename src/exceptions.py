@@ -1,4 +1,4 @@
-"""Global exception types and their HTTP representation."""
+"""全局异常类型及其 HTTP 表示。"""
 
 from typing import Any
 
@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 
 class ErrorResponse(BaseModel):
-    """OpenAPI schema for every error envelope produced by the API."""
+    """所有错误响应的 OpenAPI 模型。"""
 
     code: str
     message: str
@@ -18,11 +18,7 @@ class ErrorResponse(BaseModel):
 
 
 class AppError(Exception):
-    """Base class for every domain-agnostic application error.
-
-    Domain packages subclass this and override the class attributes to describe
-    their own failure semantics.
-    """
+    """通用应用异常基类；领域异常继承它并覆盖状态码、错误码与消息。"""
 
     status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR
     code: str = "internal_error"
@@ -65,12 +61,7 @@ class PermissionDeniedError(AppError):
 
 
 def register_exception_handlers(app: FastAPI) -> None:
-    """Attach the JSON error envelope to the app.
-
-    Domain errors are rendered uniformly so clients never have to parse
-    FastAPI's ``{"detail": ...}`` shape in one place and our envelope in
-    another.
-    """
+    """统一注册异常处理器，让客户端始终收到同一种错误响应结构。"""
 
     @app.exception_handler(AppError)
     async def _handle_app_error(_: Request, exc: AppError) -> JSONResponse:
@@ -78,7 +69,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _handle_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
-        """Render FastAPI's own 422s in the same envelope as domain errors."""
+        """把 FastAPI 的 422 错误也转成统一响应结构。"""
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content={

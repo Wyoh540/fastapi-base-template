@@ -1,4 +1,4 @@
-"""Auth domain ORM models."""
+"""认证领域的 ORM 模型。"""
 
 from tortoise import fields
 

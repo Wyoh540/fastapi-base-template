@@ -1,4 +1,4 @@
-"""Password hashing and JWT helpers."""
+"""密码哈希与 JWT 工具。"""
 
 import hashlib
 from datetime import UTC, datetime, timedelta
@@ -12,10 +12,8 @@ from src.auth.config import auth_settings
 from src.auth.constants import TokenType
 from src.auth.exceptions import TokenExpired, TokenInvalid
 
-# bcrypt only consumes the first 72 bytes of a secret. Pre-hashing with SHA-256
-# makes the input a fixed 32 bytes, so long passphrases are never silently
-# truncated (which would let two different passwords match).
-_PRE_HASH_LENGTH = 32
+# bcrypt 只读取前 72 字节；先用 SHA-256 预哈希成固定 32 字节，
+# 避免长口令被截断后与另一个口令等价。
 
 
 def _prepare(password: str) -> bytes:
@@ -23,16 +21,16 @@ def _prepare(password: str) -> bytes:
 
 
 def hash_password(password: str) -> str:
-    """Return a bcrypt hash of ``password`` as an ASCII string."""
+    """返回密码的 bcrypt 哈希（ASCII 字符串）。"""
     return bcrypt.hashpw(_prepare(password), bcrypt.gensalt()).decode("ascii")
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    """Constant-time comparison of ``password`` against a stored bcrypt hash."""
+    """以常数时间比较密码与已存储的 bcrypt 哈希。"""
     try:
         return bcrypt.checkpw(_prepare(password), password_hash.encode("ascii"))
     except (ValueError, TypeError):
-        # Malformed hash in storage -> treat as a failed login, never a 500.
+        # 哈希格式损坏时按登录失败处理，不返回 500。
         return False
 
 
@@ -75,7 +73,7 @@ def create_refresh_token(subject: str, **extra_claims: Any) -> str:
 
 
 def decode_token(token: str, *, expect_type: TokenType) -> dict[str, Any]:
-    """Decode and validate a token, raising domain errors on failure."""
+    """解码并校验令牌，失败时抛出对应的领域异常。"""
     secret = (
         auth_settings.JWT_SECRET
         if expect_type is TokenType.ACCESS

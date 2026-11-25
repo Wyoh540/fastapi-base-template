@@ -1,8 +1,4 @@
-"""Posts domain business logic.
-
-Aggregation and shaping happen in SQL where possible; rows are hydrated into
-Pydantic models only for response validation.
-"""
+"""文章领域业务逻辑；聚合与整形尽量交给 SQL，Pydantic 仅用于响应校验。"""
 
 import uuid
 
@@ -17,12 +13,7 @@ from src.posts.utils import is_editable
 
 
 class PostService:
-    """Static service facade for the posts domain.
-
-    Grouping the operations on a class (rather than loose module functions)
-    gives call sites a single import point — ``PostService`` — and keeps the
-    domain's API discoverable and reusable across routers and other domains.
-    """
+    """文章领域的静态服务门面，提供统一调用入口。"""
 
     @staticmethod
     async def create_post(author_id: uuid.UUID, payload: PostCreate) -> Post:
@@ -44,7 +35,7 @@ class PostService:
         author_id: uuid.UUID | None = None,
         status: PostStatus | None = None,
     ) -> tuple[list[Post], int]:
-        """Return one page of posts plus the total row count (single query each)."""
+        """返回单页文章及总记录数（各一次查询）。"""
         query = Post.all()
         if author_id is not None:
             query = query.filter(author_id=author_id)
@@ -73,5 +64,5 @@ class PostService:
 
     @staticmethod
     async def increment_view_count(post_id: uuid.UUID) -> None:
-        """Atomic counter bump — no read-modify-write round trip."""
+        """原子自增计数，避免读改写往返。"""
         await Post.filter(id=post_id).update(view_count=F("view_count") + 1)

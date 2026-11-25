@@ -1,10 +1,10 @@
-"""Domain constants and error codes for the auth bounded context."""
+"""认证领域的常量与错误码。"""
 
 from enum import StrEnum
 
 
 class ErrorCode(StrEnum):
-    """Stable, machine-readable error codes exposed to API clients."""
+    """对外暴露的稳定机器可读错误码。"""
 
     INVALID_CREDENTIALS = "invalid_credentials"
     USER_INACTIVE = "user_inactive"

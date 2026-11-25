@@ -1,11 +1,11 @@
-"""Posts-specific exceptions derived from the global :class:`AppError`."""
+"""文章领域异常，均继承自全局 ``AppError``。"""
 
 from src.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
 from src.posts.constants import ErrorCode
 
 
 class PostError(AppError):
-    """Base class for posts domain failures."""
+    """文章领域异常基类。"""
 
 
 class PostNotFound(NotFoundError):

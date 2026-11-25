@@ -1,4 +1,4 @@
-"""Reusable FastAPI dependencies for the auth domain."""
+"""认证领域可复用的 FastAPI 依赖。"""
 
 import uuid
 from typing import Annotated
@@ -13,8 +13,7 @@ from src.auth.service import AuthService
 from src.auth.utils import decode_token
 from src.config import API_PREFIX
 
-# `tokenUrl` is what Swagger UI's *Authorize* button posts the credentials to,
-# so it must point at the token endpoint of this application.
+# Swagger UI 的 Authorize 按钮会向 tokenUrl 提交凭据，必须指向本应用的登录接口。
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl=f"{API_PREFIX}/auth/login",
     auto_error=False,
@@ -25,14 +24,14 @@ AccessToken = Annotated[str | None, Depends(oauth2_scheme)]
 
 
 async def parse_jwt_data(token: AccessToken) -> dict:
-    """Validate the bearer token and return its claims."""
+    """校验 Bearer 令牌并返回其声明。"""
     if not token:
         raise TokenInvalid
     return decode_token(token, expect_type=TokenType.ACCESS)
 
 
 async def valid_user(token_data: Annotated[dict, Depends(parse_jwt_data)]) -> User:
-    """Load the user referenced by the access token."""
+    """加载访问令牌对应的用户。"""
     subject = token_data.get("sub")
     try:
         user_id = uuid.UUID(subject)

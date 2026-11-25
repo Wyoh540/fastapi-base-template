@@ -1,4 +1,4 @@
-"""Posts domain ORM models."""
+"""文章领域的 ORM 模型。"""
 
 from tortoise import fields
 

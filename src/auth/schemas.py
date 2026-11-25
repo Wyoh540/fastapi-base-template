@@ -1,4 +1,4 @@
-"""Auth domain Pydantic schemas."""
+"""认证领域的 Pydantic 模型。"""
 
 import uuid
 from datetime import datetime

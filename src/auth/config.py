@@ -1,11 +1,11 @@
-"""Authentication domain settings (env prefix ``AUTH_``)."""
+"""认证领域配置（环境变量前缀 ``AUTH_``）。"""
 
 from datetime import timedelta
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# RFC 7518 §3.2: HMAC-SHA256 keys must be at least 256 bits (32 bytes) long.
+# RFC 7518 §3.2：HMAC-SHA256 密钥至少 256 位（32 字节）。
 MIN_SECRET_BYTES = 32
 
 

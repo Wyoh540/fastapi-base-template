@@ -1,6 +1,6 @@
-"""FastAPI application factory, lifespan and router wiring."""
+"""FastAPI 应用工厂、lifespan 与路由装配。"""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -23,7 +23,7 @@ _INSECURE_SECRETS = {
 
 
 def _assert_secrets_configured() -> None:
-    """Refuse to boot outside local with the placeholder secrets."""
+    """非本地环境禁止使用占位密钥启动。"""
     if settings.is_local:
         return
     for field, placeholder in _INSECURE_SECRETS.items():
@@ -35,9 +35,8 @@ def _assert_secrets_configured() -> None:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Connect the ORM for the app's lifetime; generate schemas locally for a
-    zero-setup dev loop (the tortoise CLI remains the schema source of truth)."""
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    """应用生命周期内保持 ORM 连接；本地按需自动建表，迁移 CLI 仍是 schema 的唯一来源。"""
     _assert_secrets_configured()
     async with RegisterTortoise(
         app,
@@ -55,7 +54,7 @@ def create_app() -> FastAPI:
         version="0.1.0",
         description="Reference implementation of the fastapi-best-practices ruleset.",
         lifespan=lifespan,
-        # `openapi_url=None` disables /docs and /redoc as well.
+        # ``openapi_url=None`` 会同时关闭 /docs 与 /redoc。
         openapi_url="/openapi.json" if docs_enabled else None,
     )
 

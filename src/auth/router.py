@@ -1,4 +1,4 @@
-"""Auth domain HTTP endpoints."""
+"""认证领域的 HTTP 接口。"""
 
 import uuid
 from typing import Annotated

@@ -1,8 +1,6 @@
-"""FastAPI reference application package.
+"""FastAPI 参考应用。
 
-Modules are organised by bounded context (``auth``, ``posts``) rather than by
-file type. Cross-domain imports must always name the module explicitly, e.g.::
+按领域（``auth``、``posts``）而不是文件类型组织模块；跨领域导入须显式写出模块名：
 
     from src.auth import service as auth_service
-    from src.posts.constants import ErrorCode as PostsErrorCode
 """

@@ -1,4 +1,4 @@
-"""Operational endpoint tests."""
+"""运维接口测试。"""
 
 from httpx import AsyncClient
 

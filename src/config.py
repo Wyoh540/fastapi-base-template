@@ -1,9 +1,4 @@
-"""Application-wide settings.
-
-Domain-scoped settings live next to their domain (``src/auth/config.py``).
-This module only owns concerns that are genuinely global: runtime environment,
-database wiring and CORS.
-"""
+"""全局配置：运行环境、数据库与 CORS；领域配置放在各自目录。"""
 
 from functools import lru_cache
 
@@ -20,29 +15,27 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # -- Application ----------------------------------------------------
+    # -- 应用 ------------------------------------------------------------
     ENVIRONMENT: str = "local"
     DEBUG: bool = False
 
-    # -- Database --------------------------------------------------------
-    # Tortoise URL format: sqlite://<path>, postgres://user:pass@host:port/db
+    # -- 数据库 ----------------------------------------------------------
+    # Tortoise URL 格式：sqlite://<path>、postgres://user:pass@host:port/db
     DATABASE_URL: str = "sqlite://./app.db"
-    # Off by default: the tortoise CLI is the single source of truth for the schema.
-    # Enabling `generate_schemas` locally makes migrations fail with
-    # "table already exists" on the next `tortoise migrate`.
+    # 默认关闭：schema 以迁移 CLI 为唯一来源；本地开启自动建表会让下次迁移报“表已存在”。
     AUTO_CREATE_TABLES: bool = False
 
-    # -- Pagination ------------------------------------------------------
+    # -- 分页 ------------------------------------------------------------
     DEFAULT_PAGE_SIZE: int = 20
     MAX_PAGE_SIZE: int = 100
 
-    # -- CORS ------------------------------------------------------------
+    # -- 跨域 ------------------------------------------------------------
     CORS_ORIGINS: list[str] = Field(default_factory=list)
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
-        """Accept a comma-separated string for env-var friendliness."""
+        """兼容逗号分隔的环境变量字符串。"""
         if isinstance(value, str) and not value.strip().startswith("["):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
@@ -54,7 +47,7 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Cached settings singleton (``lru_cache`` keeps env reads to one pass)."""
+    """缓存的配置单例，``lru_cache`` 保证环境变量只读取一次。"""
     return Settings()
 
 

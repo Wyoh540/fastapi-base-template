@@ -1,4 +1,4 @@
-"""Posts domain tests."""
+"""文章领域测试。"""
 
 import uuid
 

@@ -1,4 +1,4 @@
-"""Posts domain Pydantic schemas."""
+"""文章领域的 Pydantic 模型。"""
 
 import uuid
 from datetime import datetime

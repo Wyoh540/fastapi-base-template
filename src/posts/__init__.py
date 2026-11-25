@@ -1,1 +1,1 @@
-"""Posts bounded context."""
+"""文章领域。"""

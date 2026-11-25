@@ -1,13 +1,10 @@
-"""Shared Tortoise ORM bases and mixins used by every domain."""
+"""各领域共用的 Tortoise ORM 基类与混入。"""
 
 from tortoise import Model, fields
 
 
 class UUIDPrimaryKeyMixin(Model):
-    """UUID v4 primary key, portable across SQLite and PostgreSQL.
-
-    ``UUIDField(pk=True)`` auto-generates a UUID v4 on insert.
-    """
+    """UUID v4 主键，兼容 SQLite 与 PostgreSQL，插入时自动生成。"""
 
     id = fields.UUIDField(primary_key=True)
 
@@ -16,7 +13,7 @@ class UUIDPrimaryKeyMixin(Model):
 
 
 class TimestampMixin(Model):
-    """Client-managed creation / update timestamps (set by Tortoise on save)."""
+    """由 Tortoise 在保存时自动维护的创建/更新时间。"""
 
     created_at = fields.DatetimeField(auto_now_add=True)
     updated_at = fields.DatetimeField(auto_now=True)
@@ -26,12 +23,7 @@ class TimestampMixin(Model):
 
 
 class BaseModel(Model):
-    """Base shared by every domain's ORM models.
-
-    Tortoise derives the table name from the class name (lower-cased) unless a
-    ``Meta.table`` overrides it, so every domain model pins its singular,
-    snake_case table name explicitly.
-    """
+    """所有领域模型的基类；表名由各模型通过 ``Meta.table`` 显式指定。"""
 
     class Meta:
         abstract = True

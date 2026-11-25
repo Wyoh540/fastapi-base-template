@@ -1,7 +1,6 @@
-"""Shared test fixtures.
+"""测试共享夹具。
 
-Tests run against a real SQLite database (in-memory) rather than a mocked one —
-mocked sessions drift from production behaviour and hide real SQL errors.
+使用真实的内存 SQLite，而非 mock：mock 会与生产行为产生偏差，并掩盖真实的 SQL 错误。
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -18,10 +17,10 @@ TEST_MODULES = {"models": ["src.auth.models", "src.posts.models"]}
 
 @pytest.fixture
 async def client() -> AsyncIterator[AsyncClient]:
-    """HTTP client bound to the app, with Tortoise pointed at a fresh in-memory DB.
+    """绑定应用的 HTTP 客户端，Tortoise 指向全新的内存数据库。
 
-    ``ASGITransport`` does not run the app lifespan, so the ORM is initialized
-    here — the same two calls ``RegisterTortoise`` performs in production.
+    ``ASGITransport`` 不会执行应用 lifespan，因此这里手动初始化 ORM，
+    与生产环境中 ``RegisterTortoise`` 所做的两步调用一致。
     """
     await Tortoise.init(db_url=TEST_DATABASE_URL, modules=TEST_MODULES)
     await Tortoise.generate_schemas()
@@ -35,7 +34,7 @@ async def client() -> AsyncIterator[AsyncClient]:
 
 @pytest.fixture
 def signup_user() -> Callable[[AsyncClient, str, str], Awaitable[str]]:
-    """Return a helper that registers a user and hands back their access token."""
+    """返回一个注册用户并返回其访问令牌的辅助函数。"""
 
     async def _signup(client: AsyncClient, email: str, username: str) -> str:
         response = await client.post(
@@ -54,7 +53,7 @@ def signup_user() -> Callable[[AsyncClient, str, str], Awaitable[str]]:
 
 @pytest.fixture
 async def auth_client(client: AsyncClient, signup_user) -> AsyncClient:
-    """Client that is already signed in as a fresh user."""
+    """已以新用户身份登录的客户端。"""
     token = await signup_user(client, "author@example.com", "author")
     client.headers["Authorization"] = f"Bearer {token}"
     return client

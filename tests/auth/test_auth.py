@@ -1,4 +1,4 @@
-"""Auth domain tests."""
+"""认证领域测试。"""
 
 from httpx import AsyncClient
 

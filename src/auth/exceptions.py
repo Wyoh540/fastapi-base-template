@@ -1,4 +1,4 @@
-"""Auth-specific exceptions derived from the global :class:`AppError`."""
+"""认证领域异常，均继承自全局 ``AppError``。"""
 
 from fastapi import status
 
@@ -7,7 +7,7 @@ from src.exceptions import AppError, AuthenticationError, ConflictError
 
 
 class AuthError(AuthenticationError):
-    """Base class for authentication failures."""
+    """认证失败异常基类。"""
 
     code = ErrorCode.TOKEN_INVALID
 

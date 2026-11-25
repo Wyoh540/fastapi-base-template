@@ -1,4 +1,4 @@
-"""Global pagination module tests."""
+"""通用分页模块测试。"""
 
 from httpx import AsyncClient
 

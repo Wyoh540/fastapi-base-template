@@ -1,9 +1,4 @@
-"""Tortoise ORM configuration.
-
-``TORTOISE_ORM`` is the single source of truth for the schema — both the
-FastAPI lifespan (``RegisterTortoise``) and the ``tortoise`` migration CLI
-read it.
-"""
+"""Tortoise ORM 配置：应用 lifespan 与迁移 CLI 共用 ``TORTOISE_ORM`` 这一唯一来源。"""
 
 from tortoise.config import AppConfig, DBUrlConfig, TortoiseConfig
 

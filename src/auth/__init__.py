@@ -1,1 +1,1 @@
-"""Authentication bounded context."""
+"""认证领域。"""

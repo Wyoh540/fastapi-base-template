@@ -1,9 +1,9 @@
-"""Posts domain helpers."""
+"""文章领域辅助函数。"""
 
 from src.posts.constants import PostStatus
 
 
 def is_editable(status: str | PostStatus) -> bool:
-    """Archived posts are immutable."""
+    """已归档的文章不可编辑。"""
     value = status.value if isinstance(status, PostStatus) else status
     return value != PostStatus.ARCHIVED.value

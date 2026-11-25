@@ -1,4 +1,4 @@
-"""Domain constants and error codes for the posts bounded context."""
+"""文章领域的常量与错误码。"""
 
 from enum import StrEnum
 
