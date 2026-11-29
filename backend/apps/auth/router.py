@@ -155,3 +155,25 @@ def _parse_subject(subject: object) -> uuid.UUID:
         return uuid.UUID(str(subject))
     except (TypeError, ValueError) as exc:
         raise TokenInvalid from exc
+
+
+@router.post(
+    "/login/swagger",
+    summary="Swagger UI 专用登录",
+    description=(
+        "供 Swagger UI 的 Authorize 按钮调用：按 RFC 6749 在响应顶层返回 token "
+        "（不使用统一信封），Swagger 才能自动取出 access_token。业务方请使用 /login。"
+    ),
+    response_model=TokenPair,
+)
+async def swagger_token(
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+) -> dict:
+    user = await AuthService.authenticate(form_data.username, form_data.password)
+    access_token, refresh_token = AuthService.issue_token_pair(user)
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+        "expires_in": AuthService.access_token_ttl_seconds(),
+    }

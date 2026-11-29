@@ -71,7 +71,7 @@ docker compose --env-file .env.docker up -d --build
 
 登录使用 FastAPI 自带的 OAuth2 password flow，无需任何第三方 OAuth 库：
 
-- `backend/auth/dependencies.py` — `OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")`
+- `backend/auth/dependencies.py` — `OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login/swagger")`
 - `backend/auth/router.py` — `OAuth2PasswordRequestForm`（`username` + `password`，表单编码）
 
 打开 <http://127.0.0.1:8000/docs>，点右上角 **Authorize** 按钮即可用账号密码登录，
@@ -100,6 +100,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/auth/refresh \
 | --- | --- |
 | `POST /api/v1/auth/signup` | JSON body |
 | `POST /api/v1/auth/login` | OAuth2 password form |
+| `POST /api/v1/auth/login/swagger` | OAuth2 password form（Swagger UI 专用，顶层返回 token） |
 | `POST /api/v1/auth/refresh` | OAuth2 refresh_token form（或 Cookie） |
 
 ## 分页
@@ -179,6 +180,7 @@ from backend.posts.constants import ErrorCode as PostsErrorCode
 | --- | --- | --- |
 | POST | `/api/v1/auth/signup` | 注册（JSON），返回令牌对 |
 | POST | `/api/v1/auth/login` | OAuth2 password form 登录，返回令牌对 |
+| POST | `/api/v1/auth/login/swagger` | Swagger UI Authorize 专用登录（顶层 OAuth2 格式，不包信封） |
 | POST | `/api/v1/auth/refresh` | OAuth2 refresh_token grant 轮换令牌 |
 | GET | `/api/v1/auth/me` | 当前用户 |
 | POST | `/api/v1/auth/logout` | 清除刷新 Cookie |

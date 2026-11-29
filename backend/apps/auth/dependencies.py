@@ -15,7 +15,7 @@ from backend.config import API_PREFIX
 
 # Swagger UI 的 Authorize 按钮会向 tokenUrl 提交凭据，必须指向本应用的登录接口。
 oauth2_scheme = OAuth2PasswordBearer(
-    tokenUrl=f"{API_PREFIX}/auth/login",
+    tokenUrl=f"{API_PREFIX}/auth/login/swagger",
     auto_error=False,
     description="OAuth2 password flow — use the Authorize button in /docs.",
 )
