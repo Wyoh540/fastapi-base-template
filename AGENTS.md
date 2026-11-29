@@ -422,17 +422,17 @@ router = APIRouter()
 
 @router.post(
     "/items",
-    response_model=ItemResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create an item",
     description="Creates an item owned by the authenticated user.",
     tags=["items"],
     responses={
-        status.HTTP_400_BAD_REQUEST: {"model": ErrorResponse, "description": "Validation error"},
-        status.HTTP_409_CONFLICT:    {"model": ErrorResponse, "description": "Slug already exists"},
+        status.HTTP_400_BAD_REQUEST: {"model": ResponseModel, "description": "Validation error"},
+        status.HTTP_409_CONFLICT:    {"model": ResponseModel, "description": "Slug already exists"},
     },
 )
-async def create_item(payload: ItemCreate) -> ItemResponse: ...
+async def create_item(payload: ItemCreate) -> ResponseSchemaModel[ItemResponse]:
+    return response_base.success(data=...)
 ```
 
 ## Linting

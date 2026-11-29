@@ -11,7 +11,11 @@ from backend.apps.posts.dependencies import OwnedPost, valid_post_id
 from backend.apps.posts.models import Post
 from backend.apps.posts.schemas import PostCreate, PostRead, PostSummary, PostUpdate
 from backend.apps.posts.service import PostService
-from backend.exceptions import ErrorResponse
+from backend.common.response.response_schema import (
+    ResponseModel,
+    ResponseSchemaModel,
+    response_base,
+)
 from backend.pagination import PaginatedResponse, Pagination
 
 router = APIRouter(prefix="/posts")
@@ -21,72 +25,70 @@ PostDep = Annotated[Post, Depends(valid_post_id)]
 
 @router.post(
     "",
-    response_model=PostRead,
     status_code=status.HTTP_201_CREATED,
     summary="Create a post",
     responses={
-        status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse, "description": "Not authenticated"},
+        status.HTTP_401_UNAUTHORIZED: {"model": ResponseModel, "description": "Not authenticated"},
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
-            "model": ErrorResponse,
+            "model": ResponseModel,
             "description": "Validation error",
         },
     },
 )
-async def create(payload: PostCreate, current_user: CurrentUser) -> object:
-    return await PostService.create_post(current_user.id, payload)
+async def create(payload: PostCreate, current_user: CurrentUser) -> ResponseSchemaModel[PostRead]:
+    post = await PostService.create_post(current_user.id, payload)
+    return response_base.success(data=post)
 
 
 @router.get(
     "",
-    response_model=PaginatedResponse[PostSummary],
     summary="List posts",
     description="Returns one page of posts plus the total number of matching rows.",
 )
 async def index(
     params: Pagination,
     post_status: Annotated[PostStatus | None, Query(alias="status")] = None,
-):
+) -> ResponseSchemaModel[PaginatedResponse[PostSummary]]:
     rows, total = await PostService.list_posts(params=params, status=post_status)
-    return create_page(rows, total=total, params=params)
+    return response_base.success(data=create_page(rows, total=total, params=params))
 
 
 @router.get(
     "/mine",
-    response_model=PaginatedResponse[PostSummary],
     summary="List the authenticated user's posts",
     responses={
-        status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse, "description": "Not authenticated"},
+        status.HTTP_401_UNAUTHORIZED: {"model": ResponseModel, "description": "Not authenticated"},
     },
 )
-async def my_posts(current_user: CurrentUser, params: Pagination):
+async def my_posts(
+    current_user: CurrentUser, params: Pagination
+) -> ResponseSchemaModel[PaginatedResponse[PostSummary]]:
     rows, total = await PostService.list_posts(params=params, author_id=current_user.id)
-    return create_page(rows, total=total, params=params)
+    return response_base.success(data=create_page(rows, total=total, params=params))
 
 
 @router.get(
     "/{post_id}",
-    response_model=PostRead,
     summary="Fetch a single post",
     responses={
-        status.HTTP_404_NOT_FOUND: {"model": ErrorResponse, "description": "Post not found"},
+        status.HTTP_404_NOT_FOUND: {"model": ResponseModel, "description": "Post not found"},
     },
 )
-async def show(post: PostDep) -> object:
-    return post
+async def show(post: PostDep) -> ResponseSchemaModel[PostRead]:
+    return response_base.success(data=post)
 
 
 @router.patch(
     "/{post_id}",
-    response_model=PostRead,
     summary="Update a post",
     responses={
-        status.HTTP_403_FORBIDDEN: {"model": ErrorResponse, "description": "Not the author"},
-        status.HTTP_404_NOT_FOUND: {"model": ErrorResponse, "description": "Post not found"},
-        status.HTTP_409_CONFLICT: {"model": ErrorResponse, "description": "Post is archived"},
+        status.HTTP_403_FORBIDDEN: {"model": ResponseModel, "description": "Not the author"},
+        status.HTTP_404_NOT_FOUND: {"model": ResponseModel, "description": "Post not found"},
+        status.HTTP_409_CONFLICT: {"model": ResponseModel, "description": "Post is archived"},
     },
 )
-async def update(payload: PostUpdate, post: OwnedPost) -> object:
-    return await PostService.update_post(post, payload)
+async def update(payload: PostUpdate, post: OwnedPost) -> ResponseSchemaModel[PostRead]:
+    return response_base.success(data=await PostService.update_post(post, payload))
 
 
 @router.delete(
@@ -94,8 +96,8 @@ async def update(payload: PostUpdate, post: OwnedPost) -> object:
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete a post",
     responses={
-        status.HTTP_403_FORBIDDEN: {"model": ErrorResponse, "description": "Not the author"},
-        status.HTTP_404_NOT_FOUND: {"model": ErrorResponse, "description": "Post not found"},
+        status.HTTP_403_FORBIDDEN: {"model": ResponseModel, "description": "Not the author"},
+        status.HTTP_404_NOT_FOUND: {"model": ResponseModel, "description": "Post not found"},
     },
 )
 async def remove(post: OwnedPost) -> Response:
@@ -107,9 +109,9 @@ async def remove(post: OwnedPost) -> Response:
     "/{post_id}/views",
     summary="Increment the view counter",
     responses={
-        status.HTTP_404_NOT_FOUND: {"model": ErrorResponse, "description": "Post not found"},
+        status.HTTP_404_NOT_FOUND: {"model": ResponseModel, "description": "Post not found"},
     },
 )
-async def track_view(post: PostDep) -> dict:
+async def track_view(post: PostDep) -> ResponseModel:
     await PostService.increment_view_count(post.id)
-    return {"message": "View recorded."}
+    return response_base.success(data={"message": "View recorded."})

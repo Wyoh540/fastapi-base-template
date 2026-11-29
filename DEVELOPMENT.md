@@ -148,6 +148,7 @@ backend/
 ├── migrations/      # Tortoise 原生迁移（tortoise CLI 生成）
 │   └── 0001_initial.py
 ├── config.py        # 全局配置
+├── common/response/ # 统一响应信封（ResponseBase）与响应码
 ├── pagination.py    # 全局分页：fastapi-pagination 适配层
 ├── models.py        # 共享 ORM 基类与 mixin
 ├── database.py      # TORTOISE_ORM 配置（连接 + 应用注册）
@@ -190,17 +191,24 @@ from backend.posts.constants import ErrorCode as PostsErrorCode
 | POST | `/api/v1/posts/{id}/views` | 浏览计数 +1 |
 | GET | `/health` `/ready` | 运维探针 |
 
-## 错误响应
+## 统一响应信封
 
-所有错误（含 FastAPI 自身的 422 校验错误）统一为同一信封：
+所有接口（成功与错误，含 FastAPI 自身的 422 校验错误）统一使用
+`backend/common/response/response_schema.py` 的信封 `{code, msg, data}`：
 
 ```json
-{
-  "code": "post_not_found",
-  "message": "That post does not exist.",
-  "details": null
-}
+// 成功（HTTP 201 时信封 code 仍为 200，表示业务成功）
+{"code": 200, "msg": "response.success", "data": {"title": "Hello"}}
+
+// 错误（信封 code 与 HTTP 状态码一致，data 携带详情或为 null；HTTP 404）
+{"code": 404, "msg": "That post does not exist.", "data": null}
 ```
+
+- 路由层通过 `response_base.success(data=...)` 构造成功响应；
+  返回类型注解使用 `ResponseSchemaModel[...]` / `ResponseModel`，同时作为 OpenAPI 文档
+- 错误由 `AppError` 异常与全局处理器统一转为信封；应用默认响应类为
+  `MsgSpecJSONResponse`（msgspec 高性能序列化）
+- 204 响应（删除文章）无响应体，不包信封
 
 ## 测试与代码质量
 

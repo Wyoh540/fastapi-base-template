@@ -46,7 +46,7 @@ def signup_user() -> Callable[[AsyncClient, str, str], Awaitable[str]]:
             },
         )
         assert response.status_code == 201, response.text
-        return response.json()["access_token"]
+        return response.json()["data"]["access_token"]
 
     return _signup
 

@@ -11,10 +11,14 @@ from backend.apps.auth.constants import TokenType
 from backend.apps.auth.dependencies import CurrentUser
 from backend.apps.auth.exceptions import RefreshTokenRequired, TokenInvalid, UnsupportedGrantType
 from backend.apps.auth.models import User
-from backend.apps.auth.schemas import Message, TokenPair, UserCreate, UserRead
+from backend.apps.auth.schemas import TokenPair, UserCreate, UserRead
 from backend.apps.auth.service import AuthService
 from backend.apps.auth.utils import decode_token
-from backend.exceptions import ErrorResponse
+from backend.common.response.response_schema import (
+    ResponseModel,
+    ResponseSchemaModel,
+    response_base,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -23,29 +27,27 @@ REFRESH_COOKIE_NAME = "refresh_token"
 
 @router.post(
     "/signup",
-    response_model=TokenPair,
     status_code=status.HTTP_201_CREATED,
     summary="Register a new user",
     description="Creates an account and returns an access/refresh token pair.",
     responses={
         status.HTTP_409_CONFLICT: {
-            "model": ErrorResponse,
+            "model": ResponseModel,
             "description": "Email or username already taken",
         },
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
-            "model": ErrorResponse,
+            "model": ResponseModel,
             "description": "Validation error",
         },
     },
 )
-async def signup(payload: UserCreate, response: Response) -> dict:
+async def signup(payload: UserCreate, response: Response) -> ResponseSchemaModel[TokenPair]:
     user = await AuthService.create_user(payload)
-    return _token_response(user, response)
+    return response_base.success(data=_token_response(user, response))
 
 
 @router.post(
     "/login",
-    response_model=TokenPair,
     summary="Exchange credentials for tokens",
     description=(
         "OAuth2 password grant. Submit `username` (email or username) and `password` "
@@ -53,11 +55,11 @@ async def signup(payload: UserCreate, response: Response) -> dict:
     ),
     responses={
         status.HTTP_401_UNAUTHORIZED: {
-            "model": ErrorResponse,
+            "model": ResponseModel,
             "description": "Invalid credentials",
         },
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
-            "model": ErrorResponse,
+            "model": ResponseModel,
             "description": "Missing form fields",
         },
     },
@@ -65,14 +67,13 @@ async def signup(payload: UserCreate, response: Response) -> dict:
 async def login(
     response: Response,
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
-) -> dict:
+) -> ResponseSchemaModel[TokenPair]:
     user = await AuthService.authenticate(form_data.username, form_data.password)
-    return _token_response(user, response)
+    return response_base.success(data=_token_response(user, response))
 
 
 @router.post(
     "/refresh",
-    response_model=TokenPair,
     summary="Rotate a refresh token",
     description=(
         "OAuth2 refresh_token grant. The token is read from the `refresh_token` "
@@ -81,11 +82,11 @@ async def login(
     ),
     responses={
         status.HTTP_400_BAD_REQUEST: {
-            "model": ErrorResponse,
+            "model": ResponseModel,
             "description": "Unsupported grant type",
         },
         status.HTTP_401_UNAUTHORIZED: {
-            "model": ErrorResponse,
+            "model": ResponseModel,
             "description": "Invalid refresh token",
         },
     },
@@ -95,7 +96,7 @@ async def refresh(
     form_refresh_token: Annotated[str | None, Form(alias="refresh_token")] = None,
     grant_type: Annotated[str | None, Form(description="Must be 'refresh_token'")] = None,
     refresh_token: Annotated[str | None, Cookie(alias=REFRESH_COOKIE_NAME)] = None,
-) -> dict:
+) -> ResponseSchemaModel[TokenPair]:
     if grant_type is not None and grant_type != "refresh_token":
         raise UnsupportedGrantType
 
@@ -107,28 +108,27 @@ async def refresh(
     user = await AuthService.get_user_by_id(_parse_subject(claims.get("sub")))
     if user is None:
         raise TokenInvalid
-    return _token_response(user, response)
+    return response_base.success(data=_token_response(user, response))
 
 
 @router.get(
     "/me",
-    response_model=UserRead,
     summary="Return the authenticated user",
     responses={
         status.HTTP_401_UNAUTHORIZED: {
-            "model": ErrorResponse,
+            "model": ResponseModel,
             "description": "Not authenticated",
         },
     },
 )
-async def read_me(current_user: CurrentUser) -> object:
-    return current_user
+async def read_me(current_user: CurrentUser) -> ResponseSchemaModel[UserRead]:
+    return response_base.success(data=current_user)
 
 
-@router.post("/logout", response_model=Message, summary="Clear the refresh cookie")
-async def logout(response: Response) -> dict:
+@router.post("/logout", summary="Clear the refresh cookie")
+async def logout(response: Response) -> ResponseModel:
     response.delete_cookie(REFRESH_COOKIE_NAME)
-    return {"message": "Logged out."}
+    return response_base.success()
 
 
 def _token_response(user: User, response: Response) -> dict:

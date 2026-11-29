@@ -45,14 +45,14 @@ async def test_endpoint_clamps_an_oversized_page_size(auth_client: AsyncClient) 
     response = await auth_client.get("/api/v1/posts", params={"page_size": 9999})
 
     assert response.status_code == 200
-    assert response.json()["page_size"] == settings.MAX_PAGE_SIZE
+    assert response.json()["data"]["page_size"] == settings.MAX_PAGE_SIZE
 
 
 async def test_endpoint_rejects_a_non_positive_page(auth_client: AsyncClient) -> None:
     response = await auth_client.get("/api/v1/posts", params={"page": 0})
 
     assert response.status_code == 422
-    assert response.json()["code"] == "validation_error"
+    assert response.json()["code"] == 422
 
 
 async def test_second_page_returns_the_remaining_rows(auth_client: AsyncClient) -> None:
@@ -62,7 +62,7 @@ async def test_second_page_returns_the_remaining_rows(auth_client: AsyncClient) 
     first = await auth_client.get("/api/v1/posts", params={"page": 1, "page_size": 2})
     second = await auth_client.get("/api/v1/posts", params={"page": 2, "page_size": 2})
 
-    assert first.json()["total"] == 3
-    assert len(first.json()["items"]) == 2
-    assert len(second.json()["items"]) == 1
-    assert second.json()["page"] == 2
+    assert first.json()["data"]["total"] == 3
+    assert len(first.json()["data"]["items"]) == 2
+    assert len(second.json()["data"]["items"]) == 1
+    assert second.json()["data"]["page"] == 2

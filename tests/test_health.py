@@ -7,14 +7,14 @@ async def test_health_returns_ok(client: AsyncClient) -> None:
     response = await client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json()["data"] == {"status": "ok"}
 
 
 async def test_ready_reports_environment(client: AsyncClient) -> None:
     response = await client.get("/ready")
 
     assert response.status_code == 200
-    assert response.json()["status"] == "ready"
+    assert response.json()["data"]["status"] == "ready"
 
 
 async def test_openapi_schema_is_served(client: AsyncClient) -> None:

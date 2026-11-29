@@ -19,6 +19,7 @@ dependencies = [
     # Windows has no system tz database; Tortoise resolves the "UTC" zone.
     "tzdata>=2024.1",
     "fastapi-pagination>=0.16.3",
+    "msgspec>=0.23.0",
 ]
 
 [project.optional-dependencies]

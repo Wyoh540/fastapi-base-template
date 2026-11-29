@@ -10,6 +10,11 @@ from tortoise.contrib.fastapi import RegisterTortoise
 
 from backend.apps import router as apps_router
 from backend.apps.auth.config import auth_settings
+from backend.common.response.response_schema import (
+    MsgSpecJSONResponse,
+    ResponseModel,
+    response_base,
+)
 from backend.config import API_PREFIX, settings
 from backend.database import TORTOISE_ORM
 from backend.exceptions import register_exception_handlers
@@ -54,6 +59,7 @@ def create_app() -> FastAPI:
         version="0.1.0",
         description="Reference implementation of the fastapi-best-practices ruleset.",
         lifespan=lifespan,
+        default_response_class=MsgSpecJSONResponse,
         # ``openapi_url=None`` 会同时关闭 /docs 与 /redoc。
         openapi_url="/openapi.json" if docs_enabled else None,
     )
@@ -73,12 +79,12 @@ def create_app() -> FastAPI:
     app.include_router(apps_router, prefix=API_PREFIX)
 
     @app.get("/health", tags=["ops"], summary="Liveness probe")
-    async def health() -> dict[str, str]:
-        return {"status": "ok"}
+    async def health() -> ResponseModel:
+        return response_base.success(data={"status": "ok"})
 
     @app.get("/ready", tags=["ops"], summary="Readiness probe")
-    async def ready() -> dict[str, str]:
-        return {"status": "ready", "environment": settings.ENVIRONMENT}
+    async def ready() -> ResponseModel:
+        return response_base.success(data={"status": "ready", "environment": settings.ENVIRONMENT})
 
     return app
 
