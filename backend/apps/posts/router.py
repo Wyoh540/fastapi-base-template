@@ -7,7 +7,8 @@ from fastapi_pagination import create_page
 
 from backend.apps.auth.dependencies import CurrentUser
 from backend.apps.posts.constants import PostStatus
-from backend.apps.posts.dependencies import OwnedPost, valid_post_id
+from backend.apps.posts.dependencies import OwnedPost, ValidPostId, valid_post_id
+from backend.apps.posts.exceptions import PostNotFound
 from backend.apps.posts.models import Post
 from backend.apps.posts.schemas import PostCreate, PostRead, PostSummary, PostUpdate
 from backend.apps.posts.service import PostService
@@ -112,6 +113,7 @@ async def remove(post: OwnedPost) -> Response:
         status.HTTP_404_NOT_FOUND: {"model": ResponseModel, "description": "Post not found"},
     },
 )
-async def track_view(post: PostDep) -> ResponseModel:
-    await PostService.increment_view_count(post.id)
+async def track_view(post_id: ValidPostId) -> ResponseModel:
+    if not await PostService.increment_view_count(post_id):
+        raise PostNotFound
     return response_base.success(data={"message": "View recorded."})

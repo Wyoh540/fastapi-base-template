@@ -7,6 +7,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_PREFIX = "/api/v1"
 
+# 允许暴露 /docs 的环境；is_local 是其中的非生产子集（会跳过密钥强校验）。
+DOCS_ENVIRONMENTS = {"local", "dev", "development", "staging"}
+LOCAL_ENVIRONMENTS = {"local", "dev", "development"}
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -42,7 +46,11 @@ class Settings(BaseSettings):
 
     @property
     def is_local(self) -> bool:
-        return self.ENVIRONMENT.lower() in {"local", "dev", "development"}
+        return self.ENVIRONMENT.lower() in LOCAL_ENVIRONMENTS
+
+    @property
+    def docs_enabled(self) -> bool:
+        return self.ENVIRONMENT.lower() in DOCS_ENVIRONMENTS
 
 
 @lru_cache

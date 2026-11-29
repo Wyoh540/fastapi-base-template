@@ -109,7 +109,13 @@ curl -X POST http://127.0.0.1:8000/api/v1/auth/refresh \
 不归属任何单一领域，因此适配层放在全局模块 `backend/pagination.py`；
 配置项（`DEFAULT_PAGE_SIZE` / `MAX_PAGE_SIZE`）也在全局 `backend/config.py` 中。
 
-任何领域直接复用全局依赖与响应信封，SQL 侧分页后交给 `create_page` 组装响应：
+提供两种风格，端点按需选择，默认 Page-Based；两者的条数上限约束一致
+（超过 `MAX_PAGE_SIZE` 截断而非报错）：
+
+| 风格 | 依赖 | 查询参数 | 响应信封 |
+| --- | --- | --- | --- |
+| Page-Based（默认） | `Pagination` | `page` / `page_size` | `items` / `total` / `page` / `page_size` / `pages` |
+| Limit-Offset | `LimitOffsetPagination` | `limit` / `offset` | `items` / `total` / `limit` / `offset` |
 
 ```python
 from fastapi_pagination import create_page
@@ -117,15 +123,22 @@ from fastapi_pagination import create_page
 from backend.pagination import PaginatedResponse, Pagination
 
 
-@router.get("", response_model=PaginatedResponse[PostSummary])
-async def index(params: Pagination):
+@router.get("", summary="Page-Based（默认）")
+async def index(params: Pagination) -> ResponseSchemaModel[PaginatedResponse[PostSummary]]:
+    rows, total = await PostService.list_posts(params=params)
+    return create_page(rows, total=total, params=params)
+
+
+@router.get("/stream", summary="Limit-Offset 风格")
+async def stream(
+    params: LimitOffsetPagination,
+) -> ResponseSchemaModel[LimitOffsetResponse[PostSummary]]:
     rows, total = await PostService.list_posts(params=params)
     return create_page(rows, total=total, params=params)
 ```
 
-- `page` 从 1 开始，`page_size` 省略时取 `DEFAULT_PAGE_SIZE`
-- 超过 `MAX_PAGE_SIZE` 的请求会被截断而非报错
-- `PaginationParams.offset` / `.limit` 供 service 层直接拼 SQL
+- `page` 从 1 开始，`page_size` / `limit` 省略时取 `DEFAULT_PAGE_SIZE`
+- `create_page` 会依据 ``params`` 关联的响应类自动产出对应信封，端点代码无需区分
 - 行数已在 SQL 侧 `count` + `offset`/`limit` 完成时用 `create_page(rows, total=total, params=params)`，
   不要把已分页的列表再交给 `paginate()`（会二次切片）
 

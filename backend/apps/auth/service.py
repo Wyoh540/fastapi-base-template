@@ -38,19 +38,24 @@ class AuthService:
         return await User.get_or_none(Q(email=identifier.lower()) | Q(username=identifier))
 
     @staticmethod
-    async def create_user(payload: UserCreate) -> User:
-        """注册新用户，拒绝重复的邮箱或用户名。"""
-        email = payload.email.lower()
-        if await AuthService.get_user_by_email(email) is not None:
-            raise EmailAlreadyRegistered
-
-        if await User.get_or_none(username=payload.username) is not None:
-            raise UsernameAlreadyTaken
+    async def _create_user_checked(email: str, username: str, password: str) -> User:
+        """查重并建用户的单一实现；邮箱或用户名冲突时抛领域异常。"""
+        email = email.lower()
+        existing = await User.get_or_none(Q(email=email) | Q(username=username))
+        if existing is not None:
+            raise EmailAlreadyRegistered if existing.email == email else UsernameAlreadyTaken
 
         return await User.create(
             email=email,
-            username=payload.username,
-            password_hash=hash_password(payload.password),
+            username=username,
+            password_hash=hash_password(password),
+        )
+
+    @staticmethod
+    async def create_user(payload: UserCreate) -> User:
+        """注册新用户，拒绝重复的邮箱或用户名。"""
+        return await AuthService._create_user_checked(
+            payload.email, payload.username, payload.password
         )
 
     @staticmethod
@@ -81,23 +86,17 @@ class AuthService:
     async def ensure_admin() -> User | None:
         """首次启动引导：按配置创建管理员账户（密码默认 ``admin``）。
 
-        邮箱未配置或密码显式置空时跳过；邮箱或用户名已被占用时跳过，
-        保证重复启动的幂等性，也不会劫持已有账户。
+        邮箱未配置或密码显式置空时跳过；唯一性规则与注册接口共用——
+        账户已存在时跳过，保证重复启动的幂等性，也不会劫持已有账户。
         """
         email = auth_settings.INIT_ADMIN_EMAIL
         password = auth_settings.INIT_ADMIN_PASSWORD
         if not email or not password:
             return None
 
-        email = email.lower()
-        username = auth_settings.INIT_ADMIN_USERNAME
-        if await User.get_or_none(email=email) is not None:
+        try:
+            return await AuthService._create_user_checked(
+                email, auth_settings.INIT_ADMIN_USERNAME, password
+            )
+        except (EmailAlreadyRegistered, UsernameAlreadyTaken):
             return None
-        if await User.get_or_none(username=username) is not None:
-            return None
-
-        return await User.create(
-            email=email,
-            username=username,
-            password_hash=hash_password(password),
-        )

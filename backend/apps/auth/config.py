@@ -11,6 +11,10 @@ MIN_SECRET_BYTES = 32
 # 管理员引导的默认口令；生产环境应通过 AUTH_INIT_ADMIN_PASSWORD 覆盖。
 DEFAULT_ADMIN_PASSWORD = "admin"
 
+# 开发占位密钥：非本地环境启动时命中即拒绝（占位值与字段默认值保持同源）。
+_DEV_ACCESS_SECRET = "dev-insecure-access-secret-change-me"
+_DEV_REFRESH_SECRET = "dev-insecure-refresh-key-change-me"
+
 
 class AuthConfig(BaseSettings):
     model_config = SettingsConfigDict(
@@ -21,10 +25,10 @@ class AuthConfig(BaseSettings):
     )
 
     JWT_ALG: str = "HS256"
-    JWT_SECRET: str = "dev-insecure-access-secret-change-me"
+    JWT_SECRET: str = _DEV_ACCESS_SECRET
     JWT_EXP_MINUTES: int = 5
 
-    REFRESH_TOKEN_KEY: str = "dev-insecure-refresh-key-change-me"
+    REFRESH_TOKEN_KEY: str = _DEV_REFRESH_SECRET
     REFRESH_TOKEN_EXP: timedelta = timedelta(days=30)
 
     SECURE_COOKIES: bool = True
@@ -53,6 +57,15 @@ class AuthConfig(BaseSettings):
         if value and len(value) < 8 and value != DEFAULT_ADMIN_PASSWORD:
             raise ValueError("INIT_ADMIN_PASSWORD must be at least 8 characters long.")
         return value
+
+    def insecure_secret_fields(self) -> list[str]:
+        """返回仍在使用开发占位值的密钥字段名，供非本地环境的启动检查。"""
+        placeholders = {"JWT_SECRET": _DEV_ACCESS_SECRET, "REFRESH_TOKEN_KEY": _DEV_REFRESH_SECRET}
+        return [
+            field
+            for field, placeholder in placeholders.items()
+            if getattr(self, field) == placeholder
+        ]
 
     @property
     def access_token_expire(self) -> timedelta:

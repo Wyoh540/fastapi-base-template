@@ -1,6 +1,5 @@
 """认证领域的 HTTP 接口。"""
 
-import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, Form, Response, status
@@ -8,8 +7,8 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from backend.apps.auth.config import auth_settings
 from backend.apps.auth.constants import TokenType
-from backend.apps.auth.dependencies import CurrentUser
-from backend.apps.auth.exceptions import RefreshTokenRequired, TokenInvalid, UnsupportedGrantType
+from backend.apps.auth.dependencies import CurrentUser, user_from_claims
+from backend.apps.auth.exceptions import RefreshTokenRequired, UnsupportedGrantType
 from backend.apps.auth.models import User
 from backend.apps.auth.schemas import TokenPair, UserCreate, UserRead
 from backend.apps.auth.service import AuthService
@@ -105,9 +104,7 @@ async def refresh(
         raise RefreshTokenRequired
 
     claims = decode_token(token, expect_type=TokenType.REFRESH)
-    user = await AuthService.get_user_by_id(_parse_subject(claims.get("sub")))
-    if user is None:
-        raise TokenInvalid
+    user = await user_from_claims(claims)
     return response_base.success(data=_token_response(user, response))
 
 
@@ -131,32 +128,6 @@ async def logout(response: Response) -> ResponseModel:
     return response_base.success()
 
 
-def _token_response(user: User, response: Response) -> dict:
-    access_token, refresh_token = AuthService.issue_token_pair(user)
-    response.set_cookie(
-        key=REFRESH_COOKIE_NAME,
-        value=refresh_token,
-        httponly=True,
-        secure=auth_settings.SECURE_COOKIES,
-        samesite="lax",
-        max_age=int(auth_settings.REFRESH_TOKEN_EXP.total_seconds()),
-        path="/auth",
-    )
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer",
-        "expires_in": AuthService.access_token_ttl_seconds(),
-    }
-
-
-def _parse_subject(subject: object) -> uuid.UUID:
-    try:
-        return uuid.UUID(str(subject))
-    except (TypeError, ValueError) as exc:
-        raise TokenInvalid from exc
-
-
 @router.post(
     "/login/swagger",
     summary="Swagger UI 专用登录",
@@ -170,6 +141,10 @@ async def swagger_token(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
 ) -> dict:
     user = await AuthService.authenticate(form_data.username, form_data.password)
+    return _token_payload(user)
+
+
+def _token_payload(user: User) -> dict:
     access_token, refresh_token = AuthService.issue_token_pair(user)
     return {
         "access_token": access_token,
@@ -177,3 +152,17 @@ async def swagger_token(
         "token_type": "bearer",
         "expires_in": AuthService.access_token_ttl_seconds(),
     }
+
+
+def _token_response(user: User, response: Response) -> dict:
+    payload = _token_payload(user)
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=payload["refresh_token"],
+        httponly=True,
+        secure=auth_settings.SECURE_COOKIES,
+        samesite="lax",
+        max_age=int(auth_settings.REFRESH_TOKEN_EXP.total_seconds()),
+        path=router.prefix,
+    )
+    return payload

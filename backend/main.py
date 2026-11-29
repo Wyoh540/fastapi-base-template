@@ -20,24 +20,17 @@ from backend.config import API_PREFIX, settings
 from backend.database import TORTOISE_ORM
 from backend.exceptions import register_exception_handlers
 
-SHOW_DOCS_IN = {"local", "dev", "development", "staging"}
-
-_INSECURE_SECRETS = {
-    "JWT_SECRET": "dev-insecure-access-secret-change-me",
-    "REFRESH_TOKEN_KEY": "dev-insecure-refresh-key-change-me",
-}
-
 
 def _assert_secrets_configured() -> None:
     """非本地环境禁止使用占位密钥启动。"""
     if settings.is_local:
         return
-    for field, placeholder in _INSECURE_SECRETS.items():
-        if getattr(auth_settings, field) == placeholder:
-            raise RuntimeError(
-                f"AuthConfig.{field} is still the development placeholder. "
-                f"Set the AUTH_{field} environment variable before deploying."
-            )
+    insecure = auth_settings.insecure_secret_fields()
+    if insecure:
+        raise RuntimeError(
+            f"AuthConfig.{', '.join(insecure)} is still the development placeholder. "
+            "Set the corresponding AUTH_ environment variables before deploying."
+        )
 
 
 @asynccontextmanager
@@ -54,8 +47,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 def create_app() -> FastAPI:
-    docs_enabled = settings.ENVIRONMENT.lower() in SHOW_DOCS_IN
-
     app = FastAPI(
         title="FastAPI Reference Application",
         version="0.1.0",
@@ -63,7 +54,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         default_response_class=MsgSpecJSONResponse,
         # ``openapi_url=None`` 会同时关闭 /docs 与 /redoc。
-        openapi_url="/openapi.json" if docs_enabled else None,
+        openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
 
     if settings.CORS_ORIGINS:

@@ -1,5 +1,6 @@
 """认证领域测试。"""
 
+import pytest
 from httpx import AsyncClient
 
 from backend.apps.auth.config import auth_settings
@@ -84,6 +85,27 @@ async def test_login_with_wrong_password(client: AsyncClient) -> None:
     assert response.json()["code"] == 401
 
 
+async def test_swagger_token_returns_top_level_oauth2_shape(client: AsyncClient) -> None:
+    """Swagger 专用端点按 RFC 6749 在顶层返回 token，供 Authorize 按钮自动取出。"""
+    await client.post("/api/v1/auth/signup", json=SIGNUP_PAYLOAD)
+
+    response = await client.post(
+        "/api/v1/auth/login/swagger",
+        data={"username": SIGNUP_PAYLOAD["email"], "password": SIGNUP_PAYLOAD["password"]},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert "data" not in body  # 不包信封
+    assert body["token_type"] == "bearer"
+    assert body["access_token"]
+
+    me = await client.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {body['access_token']}"}
+    )
+    assert me.status_code == 200
+
+
 async def test_login_requires_form_fields(client: AsyncClient) -> None:
     response = await client.post("/api/v1/auth/login", data={"username": "alice"})
 
@@ -150,6 +172,14 @@ async def test_refresh_requires_a_token(client: AsyncClient) -> None:
     assert response.json()["code"] == 401
 
 
+@pytest.fixture
+def admin_config(monkeypatch) -> None:
+    """以自定义邮箱/用户名/口令开启管理员引导。"""
+    monkeypatch.setattr(auth_settings, "INIT_ADMIN_EMAIL", "root@example.com")
+    monkeypatch.setattr(auth_settings, "INIT_ADMIN_USERNAME", "root")
+    monkeypatch.setattr(auth_settings, "INIT_ADMIN_PASSWORD", "sup3r-s3cret")
+
+
 async def test_admin_bootstrap_skips_when_unconfigured(client: AsyncClient) -> None:
     assert await AuthService.ensure_admin() is None
     assert await User.all().count() == 0
@@ -167,12 +197,8 @@ async def test_admin_bootstrap_uses_the_default_password(client: AsyncClient, mo
 
 
 async def test_admin_bootstrap_creates_the_configured_account(
-    client: AsyncClient, monkeypatch
+    client: AsyncClient, admin_config
 ) -> None:
-    monkeypatch.setattr(auth_settings, "INIT_ADMIN_EMAIL", "root@example.com")
-    monkeypatch.setattr(auth_settings, "INIT_ADMIN_USERNAME", "root")
-    monkeypatch.setattr(auth_settings, "INIT_ADMIN_PASSWORD", "sup3r-s3cret")
-
     admin = await AuthService.ensure_admin()
 
     assert admin is not None
@@ -181,11 +207,7 @@ async def test_admin_bootstrap_creates_the_configured_account(
     assert verify_password("sup3r-s3cret", admin.password_hash)
 
 
-async def test_admin_bootstrap_is_idempotent(client: AsyncClient, monkeypatch) -> None:
-    monkeypatch.setattr(auth_settings, "INIT_ADMIN_EMAIL", "root@example.com")
-    monkeypatch.setattr(auth_settings, "INIT_ADMIN_USERNAME", "root")
-    monkeypatch.setattr(auth_settings, "INIT_ADMIN_PASSWORD", "sup3r-s3cret")
-
+async def test_admin_bootstrap_is_idempotent(client: AsyncClient, admin_config) -> None:
     first = await AuthService.ensure_admin()
     second = await AuthService.ensure_admin()
 
@@ -204,24 +226,3 @@ async def test_admin_bootstrap_does_not_hijack_existing_accounts(
 
     assert await AuthService.ensure_admin() is None
     assert await User.all().count() == 1
-
-
-async def test_swagger_token_returns_top_level_oauth2_shape(client: AsyncClient) -> None:
-    """Swagger 专用端点按 RFC 6749 在顶层返回 token，供 Authorize 按钮自动取出。"""
-    await client.post("/api/v1/auth/signup", json=SIGNUP_PAYLOAD)
-
-    response = await client.post(
-        "/api/v1/auth/login/swagger",
-        data={"username": SIGNUP_PAYLOAD["email"], "password": SIGNUP_PAYLOAD["password"]},
-    )
-
-    assert response.status_code == 200
-    body = response.json()
-    assert "data" not in body  # 不包信封
-    assert body["token_type"] == "bearer"
-    assert body["access_token"]
-
-    me = await client.get(
-        "/api/v1/auth/me", headers={"Authorization": f"Bearer {body['access_token']}"}
-    )
-    assert me.status_code == 200

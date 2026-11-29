@@ -1,6 +1,6 @@
 """全局异常类型及其 HTTP 表示。
 
-所有响应（成功与失败）统一走 ``ResponseBase`` 信封 ``{code, msg, data}``；
+所有响应（成功与失败）统一走 ``ResponseModel`` 信封 ``{code, msg, data}``；
 错误信封的 ``code`` 即 HTTP 状态码，``data`` 携带可选的错误详情。
 """
 
@@ -10,6 +10,8 @@ from fastapi import FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+
+from backend.common.response.response_schema import ResponseModel
 
 
 class AppError(Exception):
@@ -25,7 +27,9 @@ class AppError(Exception):
 
     def to_payload(self) -> dict[str, Any]:
         """错误响应统一信封；``code`` 与 HTTP 状态码一致。"""
-        return {"code": self.status_code, "msg": self.message, "data": self.details}
+        return ResponseModel(
+            code=self.status_code, msg=self.message, data=self.details
+        ).model_dump()
 
 
 class NotFoundError(AppError):
@@ -58,11 +62,12 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _handle_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
         """把 FastAPI 的 422 错误也转成统一响应信封。"""
+        payload = ResponseModel(
+            code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            msg="Request validation failed.",
+            data=jsonable_encoder(exc.errors()),
+        )
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            content={
-                "code": status.HTTP_422_UNPROCESSABLE_CONTENT,
-                "msg": "Request validation failed.",
-                "data": jsonable_encoder(exc.errors()),
-            },
+            content=payload.model_dump(),
         )

@@ -43,7 +43,7 @@ class PostService:
             query = query.filter(status=status.value)
 
         total = await query.count()
-        rows = await query.order_by("-created_at").offset(params.offset).limit(params.limit)
+        rows = await query.order_by("-created_at").offset(params.offset).limit(params.size)
         return list(rows), total
 
     @staticmethod
@@ -51,10 +51,10 @@ class PostService:
         if not is_editable(post.status):
             raise PostArchived
 
-        changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+        changes = payload.model_dump(exclude_unset=True, exclude_none=True, mode="value")
         if changes:
             for field, value in changes.items():
-                setattr(post, field, value.value if isinstance(value, PostStatus) else value)
+                setattr(post, field, value)
             await post.save()
         return post
 
@@ -63,6 +63,7 @@ class PostService:
         await post.delete()
 
     @staticmethod
-    async def increment_view_count(post_id: uuid.UUID) -> None:
-        """原子自增计数，避免读改写往返。"""
-        await Post.filter(id=post_id).update(view_count=F("view_count") + 1)
+    async def increment_view_count(post_id: uuid.UUID) -> bool:
+        """原子自增计数，避免读改写往返；目标不存在时返回 ``False``。"""
+        updated = await Post.filter(id=post_id).update(view_count=F("view_count") + 1)
+        return updated > 0
