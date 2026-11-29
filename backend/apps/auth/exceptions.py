@@ -2,8 +2,8 @@
 
 from fastapi import status
 
-from src.auth.constants import ErrorCode
-from src.exceptions import AppError, AuthenticationError, ConflictError
+from backend.apps.auth.constants import ErrorCode
+from backend.exceptions import AppError, AuthenticationError, ConflictError
 
 
 class AuthError(AuthenticationError):

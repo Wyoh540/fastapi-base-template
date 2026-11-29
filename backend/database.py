@@ -2,15 +2,15 @@
 
 from tortoise.config import AppConfig, DBUrlConfig, TortoiseConfig
 
-from src.config import settings
+from backend.config import settings
 
 TORTOISE_ORM = TortoiseConfig(
     connections={"default": DBUrlConfig(url=settings.DATABASE_URL)},
     apps={
         "models": AppConfig(
             models=[
-                "src.auth.models",
-                "src.posts.models",
+                "backend.apps.auth.models",
+                "backend.apps.posts.models",
             ],
             default_connection="default",
             migrations="migrations",

@@ -8,9 +8,9 @@ import bcrypt
 import jwt
 from jwt.exceptions import ExpiredSignatureError, InvalidTokenError
 
-from src.auth.config import auth_settings
-from src.auth.constants import TokenType
-from src.auth.exceptions import TokenExpired, TokenInvalid
+from backend.apps.auth.config import auth_settings
+from backend.apps.auth.constants import TokenType
+from backend.apps.auth.exceptions import TokenExpired, TokenInvalid
 
 # bcrypt 只读取前 72 字节；先用 SHA-256 预哈希成固定 32 字节，
 # 避免长口令被截断后与另一个口令等价。

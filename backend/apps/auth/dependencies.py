@@ -6,12 +6,12 @@ from typing import Annotated
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 
-from src.auth.constants import TokenType
-from src.auth.exceptions import TokenInvalid
-from src.auth.models import User
-from src.auth.service import AuthService
-from src.auth.utils import decode_token
-from src.config import API_PREFIX
+from backend.apps.auth.constants import TokenType
+from backend.apps.auth.exceptions import TokenInvalid
+from backend.apps.auth.models import User
+from backend.apps.auth.service import AuthService
+from backend.apps.auth.utils import decode_token
+from backend.config import API_PREFIX
 
 # Swagger UI 的 Authorize 按钮会向 tokenUrl 提交凭据，必须指向本应用的登录接口。
 oauth2_scheme = OAuth2PasswordBearer(

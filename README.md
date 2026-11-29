@@ -49,7 +49,7 @@ The structure I found more scalable and evolvable is inspired by Netflix's [Disp
 ```
 fastapi-project
 ├── migrations/  # native Tortoise migrations (tortoise CLI)
-├── src
+├── backend
 │   ├── auth
 │   │   ├── router.py
 │   │   ├── schemas.py  # pydantic models
@@ -83,9 +83,9 @@ fastapi-project
 │   ├── database.py  # db connection related stuff
 │   └── main.py
 ├── tests/
-│   ├── auth/         # mirrors src/auth/
-│   ├── aws/          # mirrors src/aws/
-│   └── posts/        # mirrors src/posts/
+│   ├── auth/         # mirrors backend/auth/
+│   ├── aws/          # mirrors backend/aws/
+│   └── posts/        # mirrors backend/posts/
 ├── templates/
 │   └── index.html
 ├── requirements
@@ -97,9 +97,9 @@ fastapi-project
 ├── logging.ini
 └── pyproject.toml  # [tool.tortoise] points the CLI at TORTOISE_ORM
 ```
-1. Store all domain directories inside `src` folder
-   1. `src/` - highest level of an app, contains common models, configs, and constants, etc.
-   2. `src/main.py` - root of the project, which inits the FastAPI app
+1. Store all domain directories inside `backend` folder
+   1. `backend/` - highest level of an app, contains common models, configs, and constants, etc.
+   2. `backend/main.py` - root of the project, which inits the FastAPI app
 2. Each package has its own router, schemas, models, etc.
    1. `router.py` - is a core of each module with all the endpoints
    2. `schemas.py` - for pydantic models
@@ -112,11 +112,11 @@ fastapi-project
    9. `exceptions.py` - module specific exceptions, e.g. `PostNotFound`, `InvalidUserData`
 3. When package requires services or dependencies or constants from other packages - import them with an explicit module name
 ```python
-from src.auth import constants as auth_constants
-from src.notifications import service as notification_service
-from src.posts.constants import ErrorCode as PostsErrorCode  # in case we have Standard ErrorCode in constants module of each package
+from backend.auth import constants as auth_constants
+from backend.notifications import service as notification_service
+from backend.posts.constants import ErrorCode as PostsErrorCode  # in case we have Standard ErrorCode in constants module of each package
 ```
-4. Mirror the domain layout in `tests/` - one test directory per domain package, so `src/auth/` is covered by `tests/auth/`
+4. Mirror the domain layout in `tests/` - one test directory per domain package, so `backend/auth/` is covered by `tests/auth/`
 
 ## Async Routes
 FastAPI is an async-first framework—it's designed to work with async I/O operations, which is why it's so fast.
@@ -257,7 +257,7 @@ In the example above, we have decided to create a global base model that:
 ### Decouple Pydantic BaseSettings
 BaseSettings is great for reading environment variables, but a single BaseSettings for the whole app gets messy. Split it across modules and domains.
 ```python
-# src.auth.config
+# backend.auth.config
 from datetime import timedelta
 
 from pydantic_settings import BaseSettings
@@ -277,11 +277,11 @@ class AuthConfig(BaseSettings):
 auth_settings = AuthConfig()
 
 
-# src.config
+# backend.config
 from pydantic import PostgresDsn, RedisDsn
 from pydantic_settings import BaseSettings
 
-from src.constants import Environment
+from backend.constants import Environment
 
 
 class Config(BaseSettings):
@@ -481,7 +481,7 @@ The only caveat is having to use the same variable names in the path:
 that both validate whether the given `profile_id` exists,  but `GET /creators/:creator_id`
 also checks if the profile is creator, then it's better to rename `creator_id` path variable to `profile_id` and chain those two dependencies.
 ```python
-# src.profiles.dependencies
+# backend.profiles.dependencies
 async def valid_profile_id(profile_id: UUID4) -> Mapping:
     profile = await service.get_by_id(profile_id)
     if not profile:
@@ -489,20 +489,20 @@ async def valid_profile_id(profile_id: UUID4) -> Mapping:
 
     return profile
 
-# src.creators.dependencies
+# backend.creators.dependencies
 async def valid_creator_id(profile: Mapping = Depends(valid_profile_id)) -> Mapping:
     if not profile["is_creator"]:
        raise ProfileNotCreator()
 
     return profile
 
-# src.profiles.router.py
+# backend.profiles.router.py
 @router.get("/profiles/{profile_id}", response_model=ProfileResponse)
 async def get_user_profile_by_id(profile: Mapping = Depends(valid_profile_id)):
     """Get profile by id."""
     return profile
 
-# src.creators.router.py
+# backend.creators.router.py
 @router.get("/creators/{profile_id}", response_model=ProfileResponse)
 async def get_user_profile_by_id(
      creator_profile: Mapping = Depends(valid_creator_id)
@@ -590,7 +590,7 @@ Rule of thumb: if you'd page someone when the task is lost, it doesn't belong in
 ### ValueErrors might become Pydantic ValidationError
 If you raise a `ValueError` in a Pydantic schema that's used directly in a request body, FastAPI will return a detailed validation error response to users.
 ```python
-# src.profiles.schemas
+# backend.profiles.schemas
 from pydantic import BaseModel, field_validator
 
 class ProfileCreate(BaseModel):
@@ -612,7 +612,7 @@ class ProfileCreate(BaseModel):
         return password
 
 
-# src.profiles.routes
+# backend.profiles.routes
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -685,7 +685,7 @@ With Tortoise, the naming convention is enforced at the model level rather than 
 from tortoise import fields
 from tortoise.indexes import Index
 
-from src.models import BaseModel, TimestampMixin, UUIDPrimaryKeyMixin
+from backend.models import BaseModel, TimestampMixin, UUIDPrimaryKeyMixin
 
 
 class Post(UUIDPrimaryKeyMixin, TimestampMixin, BaseModel):
@@ -720,14 +720,14 @@ Being consistent with names is important. Some rules we followed:
 
 For new projects, reach for Tortoise ORM's native async API. Push shaping and aggregation into the database, and hydrate into Pydantic only at the boundary.
 ```python
-# src/posts/service.py
+# backend/posts/service.py
 import uuid
 from typing import Any
 
 from pydantic import UUID4
 from tortoise import connections
 
-from src.posts.models import Post
+from backend.posts.models import Post
 
 
 async def get_posts(
@@ -756,7 +756,7 @@ async def get_creator_stats(creator_id: UUID4) -> list[dict[str, Any]]:
     )
 
 
-# src/posts/schemas.py
+# backend/posts/schemas.py
 from pydantic import BaseModel, UUID4
 
 
@@ -772,7 +772,7 @@ class PostRead(BaseModel):
     author_id: UUID4
 
 
-# src/posts/router.py
+# backend/posts/router.py
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -794,7 +794,7 @@ from typing import AsyncGenerator
 import pytest
 from httpx import AsyncClient, ASGITransport
 
-from src.main import app  # inited FastAPI app
+from backend.main import app  # inited FastAPI app
 
 
 @pytest.fixture
@@ -815,8 +815,8 @@ async def test_create_post(client: AsyncClient):
 Don't monkeypatch internals. FastAPI's `dependency_overrides` lets you swap any dependency for a test fake — auth, external clients, anything you don't want hitting the network.
 
 ```python
-from src.auth.dependencies import parse_jwt_data
-from src.main import app
+from backend.auth.dependencies import parse_jwt_data
+from backend.main import app
 
 
 def fake_user():
@@ -842,8 +842,8 @@ It's a popular good practice to use pre-commit hooks, but just using the script 
 #!/bin/sh -e
 set -x
 
-ruff check --fix src
-ruff format src
+ruff check --fix backend
+ruff format backend
 ```
 
 ## Bonus Section

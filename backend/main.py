@@ -7,12 +7,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from tortoise.contrib.fastapi import RegisterTortoise
 
-from src.auth.config import auth_settings
-from src.auth.router import router as auth_router
-from src.config import API_PREFIX, settings
-from src.database import TORTOISE_ORM
-from src.exceptions import register_exception_handlers
-from src.posts.router import router as posts_router
+from backend.apps import router as apps_router
+from backend.apps.auth.config import auth_settings
+from backend.config import API_PREFIX, settings
+from backend.database import TORTOISE_ORM
+from backend.exceptions import register_exception_handlers
 
 SHOW_DOCS_IN = {"local", "dev", "development", "staging"}
 
@@ -69,8 +68,7 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(app)
 
-    app.include_router(auth_router, prefix=API_PREFIX)
-    app.include_router(posts_router, prefix=API_PREFIX)
+    app.include_router(apps_router, prefix=API_PREFIX)
 
     @app.get("/health", tags=["ops"], summary="Liveness probe")
     async def health() -> dict[str, str]:

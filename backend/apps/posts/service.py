@@ -4,12 +4,12 @@ import uuid
 
 from tortoise.expressions import F
 
-from src.pagination import PaginationParams
-from src.posts.constants import PostStatus
-from src.posts.exceptions import PostArchived
-from src.posts.models import Post
-from src.posts.schemas import PostCreate, PostUpdate
-from src.posts.utils import is_editable
+from backend.apps.posts.constants import PostStatus
+from backend.apps.posts.exceptions import PostArchived
+from backend.apps.posts.models import Post
+from backend.apps.posts.schemas import PostCreate, PostUpdate
+from backend.apps.posts.utils import is_editable
+from backend.pagination import PaginationParams
 
 
 class PostService:

@@ -4,16 +4,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from src.auth.dependencies import CurrentUser
-from src.exceptions import ErrorResponse
-from src.pagination import PaginatedResponse, Pagination, PaginationParams
-from src.posts.constants import PostStatus
-from src.posts.dependencies import OwnedPost, valid_post_id
-from src.posts.models import Post
-from src.posts.schemas import PostCreate, PostRead, PostSummary, PostUpdate
-from src.posts.service import PostService
+from backend.apps.auth.dependencies import CurrentUser
+from backend.apps.posts.constants import PostStatus
+from backend.apps.posts.dependencies import OwnedPost, valid_post_id
+from backend.apps.posts.models import Post
+from backend.apps.posts.schemas import PostCreate, PostRead, PostSummary, PostUpdate
+from backend.apps.posts.service import PostService
+from backend.exceptions import ErrorResponse
+from backend.pagination import PaginatedResponse, Pagination, PaginationParams
 
-router = APIRouter(prefix="/posts", tags=["posts"])
+router = APIRouter(prefix="/posts")
 
 PostDep = Annotated[Post, Depends(valid_post_id)]
 

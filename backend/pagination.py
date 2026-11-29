@@ -5,7 +5,7 @@ from typing import Annotated, Generic, TypeVar
 from fastapi import Depends, Query
 from pydantic import BaseModel, Field
 
-from src.config import settings
+from backend.config import settings
 
 T = TypeVar("T")
 

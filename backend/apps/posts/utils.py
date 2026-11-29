@@ -1,6 +1,6 @@
 """文章领域辅助函数。"""
 
-from src.posts.constants import PostStatus
+from backend.apps.posts.constants import PostStatus
 
 
 def is_editable(status: str | PostStatus) -> bool:

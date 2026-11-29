@@ -2,7 +2,7 @@
 
 from tortoise import fields
 
-from src.models import BaseModel, TimestampMixin, UUIDPrimaryKeyMixin
+from backend.models import BaseModel, TimestampMixin, UUIDPrimaryKeyMixin
 
 
 class User(UUIDPrimaryKeyMixin, TimestampMixin, BaseModel):

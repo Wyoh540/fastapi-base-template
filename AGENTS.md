@@ -26,7 +26,7 @@ Pin to these versions or newer. Examples in this file assume them.
 Organize by domain, not by file type. One package per bounded context.
 
 ```
-src/
+backend/
 ├── {domain}/           # e.g., auth/, posts/, aws/
 │   ├── router.py       # API endpoints
 │   ├── schemas.py      # Pydantic models
@@ -44,14 +44,14 @@ src/
 └── main.py             # FastAPI app + lifespan
 ```
 
-Migrations live in `migrations/` at the repo root, next to `src/`.
+Migrations live in `migrations/` at the repo root, next to `backend/`.
 
-**Cross-domain imports**: always use the explicit module name. Never `from src.auth import *`.
+**Cross-domain imports**: always use the explicit module name. Never `from backend.auth import *`.
 
 ```python
-from src.auth import constants as auth_constants
-from src.notifications import service as notification_service
-from src.posts.constants import ErrorCode as PostsErrorCode
+from backend.auth import constants as auth_constants
+from backend.notifications import service as notification_service
+from backend.posts.constants import ErrorCode as PostsErrorCode
 ```
 
 ## Async Routes
@@ -153,7 +153,7 @@ class CustomModel(BaseModel):
 `pydantic-settings` is its own package since Pydantic v2.
 
 ```python
-# src/auth/config.py
+# backend/auth/config.py
 from datetime import timedelta
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -242,16 +242,16 @@ Use Tortoise ORM's native async API. There is **no session dependency**: the
 ORM holds a global connection pool, so services query models directly.
 
 ```python
-# src/database.py
+# backend/database.py
 from tortoise.config import AppConfig, DBUrlConfig, TortoiseConfig
 
-from src.config import settings
+from backend.config import settings
 
 TORTOISE_ORM = TortoiseConfig(
     connections={"default": DBUrlConfig(url=settings.DATABASE_URL)},
     apps={
         "models": AppConfig(
-            models=["src.auth.models", "src.posts.models"],
+            models=["backend.auth.models", "backend.posts.models"],
             default_connection="default",
             migrations="migrations",
         )
@@ -265,7 +265,7 @@ Wire the lifespan once — `RegisterTortoise` initializes on startup and closes
 connections on shutdown:
 
 ```python
-# src/main.py
+# backend/main.py
 from tortoise.contrib.fastapi import RegisterTortoise
 
 @asynccontextmanager
@@ -339,7 +339,7 @@ async def signup(data: SignupIn, bg: BackgroundTasks):
 import pytest
 from httpx import AsyncClient, ASGITransport
 
-from src.main import app
+from backend.main import app
 
 
 @pytest.fixture
@@ -362,8 +362,8 @@ async def test_create_post(client: AsyncClient):
 Don't monkeypatch internals. Use FastAPI's built-in `dependency_overrides`.
 
 ```python
-from src.auth.dependencies import parse_jwt_data
-from src.main import app
+from backend.auth.dependencies import parse_jwt_data
+from backend.main import app
 
 
 def fake_user():
@@ -378,9 +378,9 @@ def _override_auth():
 ```
 
 ### Mirror the domain layout in tests
-One test directory per domain package — `src/auth/` is covered by `tests/auth/`,
-`src/posts/` by `tests/posts/`. Global modules keep a matching folder
-(`tests/pagination/` for `src/pagination.py`); root-level app concerns (health probes)
+One test directory per domain package — `backend/auth/` is covered by `tests/auth/`,
+`backend/posts/` by `tests/posts/`. Global modules keep a matching folder
+(`tests/pagination/` for `backend/pagination.py`); root-level app concerns (health probes)
 stay in `tests/`. Shared fixtures live in the top-level `tests/conftest.py`.
 
 ## Migrations (native Tortoise CLI)
@@ -403,7 +403,7 @@ stay in `tests/`. Shared fixtures live in the top-level `tests/conftest.py`.
 ### Hide docs outside selected envs
 ```python
 from fastapi import FastAPI
-from src.config import settings
+from backend.config import settings
 
 SHOW_DOCS_IN = {"local", "staging"}
 app_kwargs = {"title": "My API"}
@@ -438,8 +438,8 @@ async def create_item(payload: ItemCreate) -> ItemResponse: ...
 ## Linting
 
 ```shell
-ruff check --fix src
-ruff format src
+ruff check --fix backend
+ruff format backend
 ```
 
 Add to a pre-commit hook or run in CI. Ruff replaces black + isort + autoflake + most of flake8.
@@ -465,7 +465,7 @@ seen agents introduce.
 | Calling a sync DB driver inside `async def` | Blocks the loop, may deadlock the pool. | Use Tortoise's async API (`await Post.create(...)` / `await Post.filter(...)`). |
 | Threading a `session` argument through services/routers | Tortoise has no session objects; it's a leftover of the SQLAlchemy pattern. | Query the model directly (`Post.filter(...)`, `Post.get_or_none(...)`). |
 | Returning a Pydantic model and *also* setting `response_model=` to that same class | Model gets constructed twice (validate + serialize). | Either return a `dict`/ORM row and let `response_model` validate, or drop `response_model` and trust the return type. |
-| Importing across domains via deep paths (`from src.auth.service.user import ...`) | Tight coupling, hard to refactor. | `from src.auth import service as auth_service`. |
+| Importing across domains via deep paths (`from backend.auth.service.user import ...`) | Tight coupling, hard to refactor. | `from backend.auth import service as auth_service`. |
 | Reusing one `BaseSettings` for the whole app | Hard to reason about, every domain reads every var. | One `BaseSettings` per domain. |
 | Mocking the database in integration tests | Mock/prod divergence eventually fires in prod. | Use a real DB (in-memory SQLite via `Tortoise.init`, or testcontainers) and `dependency_overrides` for auth/external services. |
 

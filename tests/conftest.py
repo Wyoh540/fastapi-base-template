@@ -9,10 +9,10 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from tortoise import Tortoise
 
-from src.main import app
+from backend.main import app
 
 TEST_DATABASE_URL = "sqlite://:memory:"
-TEST_MODULES = {"models": ["src.auth.models", "src.posts.models"]}
+TEST_MODULES = {"models": ["backend.apps.auth.models", "backend.apps.posts.models"]}
 
 
 @pytest.fixture

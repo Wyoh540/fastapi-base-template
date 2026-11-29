@@ -44,7 +44,7 @@
 ```
 fastapi-project
 ├── migrations/  # Tortoise 原生迁移（tortoise CLI）
-├── src
+├── backend
 │   ├── auth
 │   │   ├── router.py
 │   │   ├── schemas.py  # pydantic模型
@@ -78,9 +78,9 @@ fastapi-project
 │   ├── database.py  # 数据库连接相关内容
 │   └── main.py
 ├── tests/
-│   ├── auth/         # 镜像 src/auth/
-│   ├── aws/          # 镜像 src/aws/
-│   └── posts/        # 镜像 src/posts/
+│   ├── auth/         # 镜像 backend/auth/
+│   ├── aws/          # 镜像 backend/aws/
+│   └── posts/        # 镜像 backend/posts/
 ├── templates/
 │   └── index.html
 ├── requirements
@@ -94,9 +94,9 @@ fastapi-project
 ```
 
 
-1. 将所有领域目录存储在`src`文件夹中
-   1. `src/` - 应用的最高级别，包含通用模型、配置和常量等。
-   2. `src/main.py` - 项目的根文件，用于初始化FastAPI应用
+1. 将所有领域目录存储在`backend`文件夹中
+   1. `backend/` - 应用的最高级别，包含通用模型、配置和常量等。
+   2. `backend/main.py` - 项目的根文件，用于初始化FastAPI应用
 
 2. 每个包都有自己的路由、模式、模型等。
    1. `router.py` - 每个模块的核心，包含所有端点
@@ -111,12 +111,12 @@ fastapi-project
 
 3. 当包需要其他包的服务、依赖项或常量时，使用显式的模块名导入
 ```python
-from src.auth import constants as auth_constants
-from src.notifications import service as notification_service
-from src.posts.constants import ErrorCode as PostsErrorCode  # 以防每个包的constants模块中都有标准的ErrorCode
+from backend.auth import constants as auth_constants
+from backend.notifications import service as notification_service
+from backend.posts.constants import ErrorCode as PostsErrorCode  # 以防每个包的constants模块中都有标准的ErrorCode
 ```
 
-4. `tests/` 目录镜像领域结构 - 每个领域包对应一个测试目录，例如 `src/auth/` 对应 `tests/auth/`
+4. `tests/` 目录镜像领域结构 - 每个领域包对应一个测试目录，例如 `backend/auth/` 对应 `tests/auth/`
 
 ## 异步路由
 
@@ -269,7 +269,7 @@ class CustomModel(BaseModel):
 BaseSettings是读取环境变量的一项伟大创新，但为整个应用使用单个BaseSettings随着时间的推移可能会变得混乱。为了提高可维护性和组织性，我们将BaseSettings拆分到不同的模块和领域中。
 
 ```python
-# src.auth.config
+# backend.auth.config
 from datetime import timedelta
 
 from pydantic_settings import BaseSettings
@@ -286,11 +286,11 @@ class AuthConfig(BaseSettings):
 
 auth_settings = AuthConfig()
 
-# src.config
+# backend.config
 from pydantic import PostgresDsn, RedisDsn
 from pydantic_settings import BaseSettings
 
-from src.constants import Environment
+from backend.constants import Environment
 
 class Config(BaseSettings):
     DATABASE_URL: PostgresDsn
@@ -488,7 +488,7 @@ FastAPI同时支持同步和异步依赖项，当你不需要等待任何东西�
 - 如果你有两个端点`GET /profiles/:profile_id`和`GET /creators/:creator_id`，它们都验证给定的`profile_id`是否存在，但`GET /creators/:creator_id`还检查该个人资料是否是创作者，那么最好将`creator_id`路径变量重命名为`profile_id`并链接这两个依赖项。
 
 ```python
-# src.profiles.dependencies
+# backend.profiles.dependencies
 async def valid_profile_id(profile_id: UUID4) -> Mapping:
     profile = await service.get_by_id(profile_id)
     if not profile:
@@ -496,20 +496,20 @@ async def valid_profile_id(profile_id: UUID4) -> Mapping:
 
     return profile
 
-# src.creators.dependencies
+# backend.creators.dependencies
 async def valid_creator_id(profile: Mapping = Depends(valid_profile_id)) -> Mapping:
     if not profile["is_creator"]:
        raise ProfileNotCreator()
 
     return profile
 
-# src.profiles.router.py
+# backend.profiles.router.py
 @router.get("/profiles/{profile_id}", response_model=ProfileResponse)
 async def get_user_profile_by_id(profile: Mapping = Depends(valid_profile_id)):
     """Get profile by id."""
     return profile
 
-# src.creators.router.py
+# backend.creators.router.py
 @router.get("/creators/{profile_id}", response_model=ProfileResponse)
 async def get_user_profile_by_id(
      creator_profile: Mapping = Depends(valid_creator_id)
@@ -583,7 +583,7 @@ async def call_my_sync_library():
 如果你在直接面向客户端的Pydantic模式中引发`ValueError`，它将向用户返回一个详细的响应。
 
 ```python
-# src.profiles.schemas
+# backend.profiles.schemas
 from pydantic import BaseModel, field_validator
 
 class ProfileCreate(BaseModel):
@@ -603,7 +603,7 @@ class ProfileCreate(BaseModel):
 
         return password
 
-# src.profiles.routes
+# backend.profiles.routes
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -684,7 +684,7 @@ async def documented_route():
 from tortoise import fields
 from tortoise.indexes import Index
 
-from src.models import BaseModel, TimestampMixin, UUIDPrimaryKeyMixin
+from backend.models import BaseModel, TimestampMixin, UUIDPrimaryKeyMixin
 
 
 class Post(UUIDPrimaryKeyMixin, TimestampMixin, BaseModel):
@@ -726,14 +726,14 @@ uv run tortoise downgrade -1                             # 回滚上一次迁移
 - 最好在数据库中为具有嵌套对象的响应聚合JSON。
 
 ```python
-# src/posts/service.py
+# backend/posts/service.py
 import uuid
 from typing import Any
 
 from pydantic import UUID4
 from tortoise import connections
 
-from src.posts.models import Post
+from backend.posts.models import Post
 
 
 async def get_posts(
@@ -762,7 +762,7 @@ async def get_creator_stats(creator_id: UUID4) -> list[dict[str, Any]]:
     )
 
 
-# src/posts/schemas.py
+# backend/posts/schemas.py
 from pydantic import BaseModel, UUID4
 
 
@@ -777,7 +777,7 @@ class PostRead(BaseModel):
     author_id: UUID4
 
 
-# src/posts/router.py
+# backend/posts/router.py
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -799,7 +799,7 @@ from typing import AsyncGenerator
 import pytest
 from httpx import AsyncClient, ASGITransport
 
-from src.main import app  # inited FastAPI app
+from backend.main import app  # inited FastAPI app
 
 @pytest.fixture
 async def client() -> AsyncGenerator[AsyncClient, None]:
@@ -828,8 +828,8 @@ async def test_create_post(client: AsyncClient):
 #!/bin/sh -e
 set -x
 
-ruff check --fix src
-ruff format src
+ruff check --fix backend
+ruff format backend
 ```
 
 ## 额外部分

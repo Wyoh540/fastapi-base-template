@@ -5,11 +5,11 @@ from typing import Annotated
 
 from fastapi import Depends, Path
 
-from src.auth.dependencies import valid_user
-from src.auth.models import User
-from src.posts.exceptions import NotPostOwner, PostNotFound
-from src.posts.models import Post
-from src.posts.service import PostService
+from backend.apps.auth.dependencies import valid_user
+from backend.apps.auth.models import User
+from backend.apps.posts.exceptions import NotPostOwner, PostNotFound
+from backend.apps.posts.models import Post
+from backend.apps.posts.service import PostService
 
 ValidPostId = Annotated[uuid.UUID, Path(description="Post identifier")]
 

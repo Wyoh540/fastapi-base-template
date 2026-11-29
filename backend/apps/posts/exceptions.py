@@ -1,7 +1,7 @@
 """文章领域异常，均继承自全局 ``AppError``。"""
 
-from src.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
-from src.posts.constants import ErrorCode
+from backend.apps.posts.constants import ErrorCode
+from backend.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
 
 
 class PostError(AppError):

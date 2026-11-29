@@ -1,6 +1,6 @@
 # 开发指南
 
-本仓库在最佳实践文档之外，还包含一个可运行的参考实现（`src/`）。
+本仓库在最佳实践文档之外，还包含一个可运行的参考实现（`backend/`）。
 
 ## 环境准备
 
@@ -15,7 +15,7 @@ copy .env.example .env   # Windows；macOS/Linux 用 cp
 
 ```shell
 uv run tortoise migrate          # 建表（tortoise 迁移是 schema 的唯一来源）
-uv run uvicorn src.main:app --reload
+uv run uvicorn backend.main:app --reload
 ```
 
 - 交互式文档：<http://127.0.0.1:8000/docs>
@@ -28,7 +28,7 @@ uv run uvicorn src.main:app --reload
 ## 数据库迁移
 
 Tortoise ORM 1.x 自带迁移 CLI（`tortoise`），配置在 `pyproject.toml` 的
-`[tool.tortoise]`（`tortoise_orm` 指向 `src.database.TORTOISE_ORM`），
+`[tool.tortoise]`（`tortoise_orm` 指向 `backend.database.TORTOISE_ORM`），
 迁移脚本位于 `migrations/`。
 
 ```shell
@@ -44,12 +44,35 @@ uv run tortoise history          # 查看已应用的迁移
 DATABASE_URL=postgres://user:pass@localhost:5432/appdb
 ```
 
+## Docker 构建与部署
+
+镜像基于 `uv.lock` 安装依赖，以非 root 用户运行；Compose 编排 PostgreSQL、
+一次性迁移任务和 API。`migrations/` 是 schema 的唯一来源，容器启动时不自动建表。
+
+```shell
+copy .env.docker.example .env.docker   # macOS/Linux 用 cp
+# 填写 .env.docker 中的密码与两个 JWT 密钥（各至少 32 字节），留空时 Compose 会拒绝启动
+docker compose --env-file .env.docker up -d --build
+```
+
+部署变量使用独立的 `DEPLOY_*` 前缀，避免与本地开发的 `.env` 冲突：包含本地 `.env` 时
+仍必须显式提供 JWT 密钥，因此不会把开发占位密钥带进生产容器。
+
+- API：<http://localhost:8000>；健康检查：`/health`、`/ready`
+- 生产环境 `ENVIRONMENT=production`，不暴露 `/docs` 与 `/openapi.json`
+- 查看状态与日志：`docker compose ps`、`docker compose logs -f api`
+- 更新代码后重建：`docker compose --env-file .env.docker up -d --build`
+- 停止并删除数据卷：`docker compose --env-file .env.docker down -v`（`down` 不加 `-v` 会保留数据）
+
+> `AUTH_SECURE_COOKIES=true` 面向 HTTPS；本地用 HTTP 调试时可改为 `false`。
+> 数据库密码请使用 URL 安全字符，特殊字符需百分号编码。
+
 ## 认证：FastAPI 内置 OAuth2
 
 登录使用 FastAPI 自带的 OAuth2 password flow，无需任何第三方 OAuth 库：
 
-- `src/auth/dependencies.py` — `OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")`
-- `src/auth/router.py` — `OAuth2PasswordRequestForm`（`username` + `password`，表单编码）
+- `backend/auth/dependencies.py` — `OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")`
+- `backend/auth/router.py` — `OAuth2PasswordRequestForm`（`username` + `password`，表单编码）
 
 打开 <http://127.0.0.1:8000/docs>，点右上角 **Authorize** 按钮即可用账号密码登录，
 之后所有受保护端点都会自动带上 `Authorization: Bearer <access_token>`。
@@ -81,13 +104,13 @@ curl -X POST http://127.0.0.1:8000/api/v1/auth/refresh \
 
 ## 分页
 
-分页是横切关注点，不归属任何单一领域，因此放在全局模块 `src/pagination.py`，
-配置项（`DEFAULT_PAGE_SIZE` / `MAX_PAGE_SIZE`）也在全局 `src/config.py` 中。
+分页是横切关注点，不归属任何单一领域，因此放在全局模块 `backend/pagination.py`，
+配置项（`DEFAULT_PAGE_SIZE` / `MAX_PAGE_SIZE`）也在全局 `backend/config.py` 中。
 
 任何领域直接复用全局依赖与响应信封：
 
 ```python
-from src.pagination import PaginatedResponse, Pagination
+from backend.pagination import PaginatedResponse, Pagination
 
 
 @router.get("", response_model=PaginatedResponse[PostSummary])
@@ -103,7 +126,7 @@ async def index(params: Pagination) -> dict:
 ## 目录结构
 
 ```
-src/
+backend/
 ├── auth/            # 认证领域：JWT、密码哈希、令牌轮换
 │   ├── router.py    # HTTP 端点
 │   ├── schemas.py   # Pydantic 模型
@@ -122,25 +145,25 @@ src/
 ├── exceptions.py    # 全局异常与错误响应格式
 └── main.py          # 应用装配、lifespan、路由注册
 
-migrations/          # Tortoise 原生迁移（tortoise CLI 生成，与 src/ 同级）
+migrations/          # Tortoise 原生迁移（tortoise CLI 生成，与 backend/ 同级）
 └── 0001_initial.py
 
-tests/               # 测试目录镜像 src/ 的领域划分
+tests/               # 测试目录镜像 backend/ 的领域划分
 ├── conftest.py      # 共享 fixtures（内存库、HTTP client、注册 helper）
-├── auth/            # ↔ src/auth/
+├── auth/            # ↔ backend/auth/
 │   └── test_auth.py
-├── posts/           # ↔ src/posts/
+├── posts/           # ↔ backend/posts/
 │   └── test_posts.py
-├── pagination/      # ↔ src/pagination.py（全局模块）
+├── pagination/      # ↔ backend/pagination.py（全局模块）
 │   └── test_pagination.py
-└── test_health.py   # ↔ src/main.py 的运维端点
+└── test_health.py   # ↔ backend/main.py 的运维端点
 ```
 
 跨领域引用一律使用模块名导入：
 
 ```python
-from src.auth import service as auth_service
-from src.posts.constants import ErrorCode as PostsErrorCode
+from backend.auth import service as auth_service
+from backend.posts.constants import ErrorCode as PostsErrorCode
 ```
 
 ## API 一览
@@ -177,13 +200,13 @@ from src.posts.constants import ErrorCode as PostsErrorCode
 
 ```shell
 uv run pytest -q
-uv run ruff check src tests
-uv run ruff format src tests
+uv run ruff check backend tests
+uv run ruff format backend tests
 ```
 
 测试使用真实的 SQLite 内存库（`tests/conftest.py` 中的 `Tortoise.init` +
 `generate_schemas`），不 mock ORM。
 
-测试目录与 `src/` 的领域划分一一对应：领域代码在 `src/auth/`，对应测试就在 `tests/auth/`；
-全局模块 `src/pagination.py` 的测试放在 `tests/pagination/`；根级运维端点（`src/main.py`）
+测试目录与 `backend/` 的领域划分一一对应：领域代码在 `backend/auth/`，对应测试就在 `tests/auth/`；
+全局模块 `backend/pagination.py` 的测试放在 `tests/pagination/`；根级运维端点（`backend/main.py`）
 的测试留在 `tests/` 根目录。新增领域时，同时新建 `tests/<domain>/` 目录。

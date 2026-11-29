@@ -2,8 +2,8 @@
 
 from httpx import AsyncClient
 
-from src.config import settings
-from src.pagination import PaginationParams, pagination_params
+from backend.config import settings
+from backend.pagination import PaginationParams, pagination_params
 
 
 async def test_defaults_are_applied_when_page_size_is_omitted() -> None:

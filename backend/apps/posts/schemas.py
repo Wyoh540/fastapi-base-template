@@ -5,7 +5,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.posts.constants import PostStatus
+from backend.apps.posts.constants import PostStatus
 
 
 class PostCreate(BaseModel):

@@ -4,16 +4,16 @@ import uuid
 
 from tortoise.expressions import Q
 
-from src.auth.config import auth_settings
-from src.auth.exceptions import (
+from backend.apps.auth.config import auth_settings
+from backend.apps.auth.exceptions import (
     EmailAlreadyRegistered,
     InactiveUser,
     InvalidCredentials,
     UsernameAlreadyTaken,
 )
-from src.auth.models import User
-from src.auth.schemas import UserCreate
-from src.auth.utils import (
+from backend.apps.auth.models import User
+from backend.apps.auth.schemas import UserCreate
+from backend.apps.auth.utils import (
     create_access_token,
     create_refresh_token,
     hash_password,

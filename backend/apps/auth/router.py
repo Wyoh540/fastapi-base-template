@@ -6,15 +6,15 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, Form, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 
-from src.auth.config import auth_settings
-from src.auth.constants import TokenType
-from src.auth.dependencies import CurrentUser
-from src.auth.exceptions import RefreshTokenRequired, TokenInvalid, UnsupportedGrantType
-from src.auth.models import User
-from src.auth.schemas import Message, TokenPair, UserCreate, UserRead
-from src.auth.service import AuthService
-from src.auth.utils import decode_token
-from src.exceptions import ErrorResponse
+from backend.apps.auth.config import auth_settings
+from backend.apps.auth.constants import TokenType
+from backend.apps.auth.dependencies import CurrentUser
+from backend.apps.auth.exceptions import RefreshTokenRequired, TokenInvalid, UnsupportedGrantType
+from backend.apps.auth.models import User
+from backend.apps.auth.schemas import Message, TokenPair, UserCreate, UserRead
+from backend.apps.auth.service import AuthService
+from backend.apps.auth.utils import decode_token
+from backend.exceptions import ErrorResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
