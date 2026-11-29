@@ -3,14 +3,14 @@
 from httpx import AsyncClient
 
 from backend.config import settings
-from backend.pagination import PaginationParams, pagination_params
+from backend.pagination import PaginatedResponse, PaginationParams
 
 
 async def test_defaults_are_applied_when_page_size_is_omitted() -> None:
-    params = await pagination_params(page=1, page_size=None)
+    params = PaginationParams(page=1, page_size=None)
 
     assert params.page == 1
-    assert params.page_size == settings.DEFAULT_PAGE_SIZE
+    assert params.limit == settings.DEFAULT_PAGE_SIZE
 
 
 async def test_page_size_is_clamped_to_the_configured_maximum(
@@ -18,9 +18,9 @@ async def test_page_size_is_clamped_to_the_configured_maximum(
 ) -> None:
     monkeypatch.setattr(settings, "MAX_PAGE_SIZE", 50)
 
-    params = await pagination_params(page=1, page_size=5000)
+    params = PaginationParams(page=1, page_size=5000)
 
-    assert params.page_size == 50
+    assert params.limit == 50
 
 
 async def test_offset_and_limit_derive_from_the_window() -> None:
@@ -28,6 +28,17 @@ async def test_offset_and_limit_derive_from_the_window() -> None:
 
     assert params.offset == 50
     assert params.limit == 25
+
+
+async def test_page_response_is_built_from_pre_paginated_rows() -> None:
+    params = PaginationParams(page=2, page_size=2)
+    page = PaginatedResponse.create(["a", "b"], params, total=3)
+
+    assert page.items == ["a", "b"]
+    assert page.total == 3
+    assert page.page == 2
+    assert page.page_size == 2
+    assert page.pages == 2
 
 
 async def test_endpoint_clamps_an_oversized_page_size(auth_client: AsyncClient) -> None:

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi_pagination import add_pagination
 from tortoise.contrib.fastapi import RegisterTortoise
 
 from backend.apps import router as apps_router
@@ -67,6 +68,7 @@ def create_app() -> FastAPI:
         )
 
     register_exception_handlers(app)
+    add_pagination(app)
 
     app.include_router(apps_router, prefix=API_PREFIX)
 

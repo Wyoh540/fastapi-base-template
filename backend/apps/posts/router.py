@@ -3,6 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi_pagination import create_page
 
 from backend.apps.auth.dependencies import CurrentUser
 from backend.apps.posts.constants import PostStatus
@@ -11,15 +12,11 @@ from backend.apps.posts.models import Post
 from backend.apps.posts.schemas import PostCreate, PostRead, PostSummary, PostUpdate
 from backend.apps.posts.service import PostService
 from backend.exceptions import ErrorResponse
-from backend.pagination import PaginatedResponse, Pagination, PaginationParams
+from backend.pagination import PaginatedResponse, Pagination
 
 router = APIRouter(prefix="/posts")
 
 PostDep = Annotated[Post, Depends(valid_post_id)]
-
-
-def _paginated_response(rows: list[Post], total: int, params: PaginationParams) -> dict:
-    return {"items": rows, "total": total, "page": params.page, "page_size": params.page_size}
 
 
 @router.post(
@@ -48,9 +45,9 @@ async def create(payload: PostCreate, current_user: CurrentUser) -> object:
 async def index(
     params: Pagination,
     post_status: Annotated[PostStatus | None, Query(alias="status")] = None,
-) -> dict:
+):
     rows, total = await PostService.list_posts(params=params, status=post_status)
-    return _paginated_response(rows, total, params)
+    return create_page(rows, total=total, params=params)
 
 
 @router.get(
@@ -61,9 +58,9 @@ async def index(
         status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse, "description": "Not authenticated"},
     },
 )
-async def my_posts(current_user: CurrentUser, params: Pagination) -> dict:
+async def my_posts(current_user: CurrentUser, params: Pagination):
     rows, total = await PostService.list_posts(params=params, author_id=current_user.id)
-    return _paginated_response(rows, total, params)
+    return create_page(rows, total=total, params=params)
 
 
 @router.get(
