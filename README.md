@@ -48,8 +48,8 @@ Many example projects and tutorials organize projects by file type (e.g., crud, 
 The structure I found more scalable and evolvable is inspired by Netflix's [Dispatch](https://github.com/Netflix/dispatch), with some minor modifications.
 ```
 fastapi-project
-├── migrations/  # native Tortoise migrations (tortoise CLI)
 ├── backend
+│   ├── migrations/  # native Tortoise migrations (tortoise CLI)
 │   ├── auth
 │   │   ├── router.py
 │   │   ├── schemas.py  # pydantic models

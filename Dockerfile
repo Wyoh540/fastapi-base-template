@@ -9,7 +9,6 @@ WORKDIR /app
 # 先复制依赖清单，依赖不变时可复用缓存层
 COPY pyproject.toml uv.lock README.md ./
 COPY backend ./backend
-COPY migrations ./migrations
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
@@ -27,7 +26,6 @@ WORKDIR /app
 
 COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/backend /app/backend
-COPY --from=builder /app/migrations /app/migrations
 COPY --from=builder /app/pyproject.toml /app/pyproject.toml
 
 RUN groupadd --system app \

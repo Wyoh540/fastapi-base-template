@@ -44,7 +44,7 @@ backend/
 └── main.py             # FastAPI app + lifespan
 ```
 
-Migrations live in `migrations/` at the repo root, next to `backend/`.
+Migrations live in `backend/migrations/`.
 
 **Cross-domain imports**: always use the explicit module name. Never `from backend.auth import *`.
 
@@ -253,7 +253,7 @@ TORTOISE_ORM = TortoiseConfig(
         "models": AppConfig(
             models=["backend.auth.models", "backend.posts.models"],
             default_connection="default",
-            migrations="migrations",
+            migrations="backend.migrations",
         )
     },
     use_tz=True,
@@ -387,7 +387,7 @@ stay in `tests/`. Shared fixtures live in the top-level `tests/conftest.py`.
 
 - Migrations must be static and reversible.
 - No init needed beyond `[tool.tortoise]` in `pyproject.toml`; migration
-  packages live in `migrations/` (`AppConfig(migrations="migrations")`).
+  packages live in `backend/migrations/` (`AppConfig(migrations="backend.migrations")`).
 - Descriptive names via `-n`:
   ```shell
   uv run tortoise makemigrations -n add_post_content_idx

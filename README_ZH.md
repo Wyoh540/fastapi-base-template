@@ -43,8 +43,8 @@
 
 ```
 fastapi-project
-├── migrations/  # Tortoise 原生迁移（tortoise CLI）
 ├── backend
+│   ├── migrations/  # Tortoise 原生迁移（tortoise CLI）
 │   ├── auth
 │   │   ├── router.py
 │   │   ├── schemas.py  # pydantic模型

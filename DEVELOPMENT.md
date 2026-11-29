@@ -29,7 +29,7 @@ uv run uvicorn backend.main:app --reload
 
 Tortoise ORM 1.x 自带迁移 CLI（`tortoise`），配置在 `pyproject.toml` 的
 `[tool.tortoise]`（`tortoise_orm` 指向 `backend.database.TORTOISE_ORM`），
-迁移脚本位于 `migrations/`。
+迁移脚本位于 `backend/migrations/`。
 
 ```shell
 uv run tortoise makemigrations   # 依据模型变更生成迁移脚本
@@ -47,7 +47,7 @@ DATABASE_URL=postgres://user:pass@localhost:5432/appdb
 ## Docker 构建与部署
 
 镜像基于 `uv.lock` 安装依赖，以非 root 用户运行；Compose 编排 PostgreSQL、
-一次性迁移任务和 API。`migrations/` 是 schema 的唯一来源，容器启动时不自动建表。
+一次性迁移任务和 API。`backend/migrations/` 是 schema 的唯一来源，容器启动时不自动建表。
 
 ```shell
 copy .env.docker.example .env.docker   # macOS/Linux 用 cp
@@ -132,32 +132,33 @@ async def index(params: Pagination):
 
 ```
 backend/
-├── auth/            # 认证领域：JWT、密码哈希、令牌轮换
-│   ├── router.py    # HTTP 端点
-│   ├── schemas.py   # Pydantic 模型
-│   ├── models.py    # Tortoise ORM 模型
-│   ├── service.py   # 业务逻辑
-│   ├── dependencies.py  # 依赖（CurrentUser / OwnedPost）
-│   ├── config.py    # 领域配置（env 前缀 AUTH_）
-│   ├── constants.py # 常量与错误码
-│   ├── exceptions.py# 领域异常
-│   └── utils.py     # 纯工具函数
-├── posts/           # 帖子领域：CRUD、分页、所有权校验
+├── apps/            # 领域包收拢于此，聚合路由在 apps/router.py
+│   ├── auth/        # 认证领域：JWT、密码哈希、令牌轮换
+│   │   ├── router.py    # HTTP 端点
+│   │   ├── schemas.py   # Pydantic 模型
+│   │   ├── models.py    # Tortoise ORM 模型
+│   │   ├── service.py   # 业务逻辑
+│   │   ├── dependencies.py  # 依赖（CurrentUser / OwnedPost）
+│   │   ├── config.py    # 领域配置（env 前缀 AUTH_）
+│   │   ├── constants.py # 常量与错误码
+│   │   ├── exceptions.py# 领域异常
+│   │   └── utils.py     # 纯工具函数
+│   ├── posts/       # 帖子领域：CRUD、分页、所有权校验
+│   └── router.py    # 聚合各领域 router 供 main 统一挂载
+├── migrations/      # Tortoise 原生迁移（tortoise CLI 生成）
+│   └── 0001_initial.py
 ├── config.py        # 全局配置
-├── pagination.py    # 全局分页：PaginationParams / PaginatedResponse / 分页依赖
+├── pagination.py    # 全局分页：fastapi-pagination 适配层
 ├── models.py        # 共享 ORM 基类与 mixin
 ├── database.py      # TORTOISE_ORM 配置（连接 + 应用注册）
 ├── exceptions.py    # 全局异常与错误响应格式
 └── main.py          # 应用装配、lifespan、路由注册
 
-migrations/          # Tortoise 原生迁移（tortoise CLI 生成，与 backend/ 同级）
-└── 0001_initial.py
-
-tests/               # 测试目录镜像 backend/ 的领域划分
+tests/               # 测试目录镜像 backend/apps/ 的领域划分
 ├── conftest.py      # 共享 fixtures（内存库、HTTP client、注册 helper）
-├── auth/            # ↔ backend/auth/
+├── auth/            # ↔ backend/apps/auth/
 │   └── test_auth.py
-├── posts/           # ↔ backend/posts/
+├── posts/           # ↔ backend/apps/posts/
 │   └── test_posts.py
 ├── pagination/      # ↔ backend/pagination.py（全局模块）
 │   └── test_pagination.py

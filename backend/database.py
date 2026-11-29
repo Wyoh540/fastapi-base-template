@@ -13,7 +13,7 @@ TORTOISE_ORM = TortoiseConfig(
                 "backend.apps.posts.models",
             ],
             default_connection="default",
-            migrations="migrations",
+            migrations="backend.migrations",
         )
     },
     use_tz=True,
