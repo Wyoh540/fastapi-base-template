@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DEPLOY_DB_USER:-appuser}
+      POSTGRES_PASSWORD: ${DEPLOY_DB_PASSWORD:-changeme}
+      POSTGRES_DB: ${DEPLOY_DB_NAME:-appdb}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DEPLOY_DB_USER:-appuser} -d ${DEPLOY_DB_NAME:-appdb}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: .
+    restart: "no"
+    init: true
+    command: ["tortoise", "migrate"]
+    env_file:
+      - path: .env
+        required: false
+    environment: &app_env
+      ENVIRONMENT: production
+      DATABASE_URL: postgres://${DEPLOY_DB_USER:-appuser}:${DEPLOY_DB_PASSWORD:-changeme}@db:5432/${DEPLOY_DB_NAME:-appdb}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    restart: unless-stopped
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment: *app_env
+    ports:
+      - "${DEPLOY_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

@@ -16,9 +16,12 @@ htmlcov/
 .env
 .env.*
 !.env.example
+!.env.docker.example
 
 # Database
 *.db
+*.db-shm
+*.db-wal
 *.sqlite3
 
 # Editors / OS
