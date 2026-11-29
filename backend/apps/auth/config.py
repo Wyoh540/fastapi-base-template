@@ -8,6 +8,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # RFC 7518 §3.2：HMAC-SHA256 密钥至少 256 位（32 字节）。
 MIN_SECRET_BYTES = 32
 
+# 管理员引导的默认口令；生产环境应通过 AUTH_INIT_ADMIN_PASSWORD 覆盖。
+DEFAULT_ADMIN_PASSWORD = "admin"
+
 
 class AuthConfig(BaseSettings):
     model_config = SettingsConfigDict(
@@ -26,6 +29,13 @@ class AuthConfig(BaseSettings):
 
     SECURE_COOKIES: bool = True
 
+    # -- 首次启动管理员引导 ---------------------------------------------
+    # 邮箱缺失或密码显式置空即跳过引导；账户已存在时跳过（幂等）。
+    # 默认口令仅为开箱即用，生产环境务必通过 AUTH_INIT_ADMIN_PASSWORD 覆盖。
+    INIT_ADMIN_EMAIL: str | None = None
+    INIT_ADMIN_USERNAME: str = "admin"
+    INIT_ADMIN_PASSWORD: str | None = DEFAULT_ADMIN_PASSWORD
+
     @field_validator("JWT_SECRET", "REFRESH_TOKEN_KEY")
     @classmethod
     def _secret_min_length(cls, value: str) -> str:
@@ -34,6 +44,14 @@ class AuthConfig(BaseSettings):
                 f"HMAC secrets must be at least {MIN_SECRET_BYTES} bytes long "
                 "(RFC 7518 section 3.2)."
             )
+        return value
+
+    @field_validator("INIT_ADMIN_PASSWORD")
+    @classmethod
+    def _admin_password_strength(cls, value: str | None) -> str | None:
+        # 空字符串视为未配置（容器编排变量透传的默认值）；仅默认口令豁免长度要求。
+        if value and len(value) < 8 and value != DEFAULT_ADMIN_PASSWORD:
+            raise ValueError("INIT_ADMIN_PASSWORD must be at least 8 characters long.")
         return value
 
     @property

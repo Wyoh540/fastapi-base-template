@@ -191,6 +191,20 @@ from backend.posts.constants import ErrorCode as PostsErrorCode
 | POST | `/api/v1/posts/{id}/views` | 浏览计数 +1 |
 | GET | `/health` `/ready` | 运维探针 |
 
+## 管理员引导
+
+首次启动时按环境变量自动创建管理员账户（`AuthService.ensure_admin()`，
+在 lifespan 内 ORM 就绪后调用）：
+
+| 环境变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `AUTH_INIT_ADMIN_EMAIL` | 空 | 管理员邮箱；不配置则完全跳过引导 |
+| `AUTH_INIT_ADMIN_USERNAME` | `admin` | 管理员用户名 |
+| `AUTH_INIT_ADMIN_PASSWORD` | `admin` | 管理员口令；**生产环境必须覆盖**（≥8 位，显式置空则跳过引导） |
+
+行为约束：幂等——账户已存在（邮箱或用户名被占用）时跳过，不劫持已有账户；
+口令以 bcrypt 哈希存储，明文不出现在日志或数据库中。
+
 ## 统一响应信封
 
 所有接口（成功与错误，含 FastAPI 自身的 422 校验错误）统一使用

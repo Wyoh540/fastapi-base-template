@@ -10,6 +10,7 @@ from tortoise.contrib.fastapi import RegisterTortoise
 
 from backend.apps import router as apps_router
 from backend.apps.auth.config import auth_settings
+from backend.apps.auth.service import AuthService
 from backend.common.response.response_schema import (
     MsgSpecJSONResponse,
     ResponseModel,
@@ -48,6 +49,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         config=TORTOISE_ORM,
         generate_schemas=settings.is_local and settings.AUTO_CREATE_TABLES,
     ):
+        await AuthService.ensure_admin()
         yield
 
 

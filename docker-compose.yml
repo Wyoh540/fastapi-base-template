@@ -25,6 +25,10 @@ services:
     environment: &app_env
       ENVIRONMENT: production
       DATABASE_URL: postgres://${DEPLOY_DB_USER:-appuser}:${DEPLOY_DB_PASSWORD:-changeme}@db:5432/${DEPLOY_DB_NAME:-appdb}
+      # 首次启动管理员引导：邮箱未配置或密码显式置空时跳过
+      AUTH_INIT_ADMIN_EMAIL: ${AUTH_INIT_ADMIN_EMAIL:-}
+      AUTH_INIT_ADMIN_USERNAME: ${AUTH_INIT_ADMIN_USERNAME:-admin}
+      AUTH_INIT_ADMIN_PASSWORD: ${AUTH_INIT_ADMIN_PASSWORD:-admin}
     depends_on:
       db:
         condition: service_healthy

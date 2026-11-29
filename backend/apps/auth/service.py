@@ -76,3 +76,28 @@ class AuthService:
     @staticmethod
     def access_token_ttl_seconds() -> int:
         return int(auth_settings.access_token_expire.total_seconds())
+
+    @staticmethod
+    async def ensure_admin() -> User | None:
+        """首次启动引导：按配置创建管理员账户（密码默认 ``admin``）。
+
+        邮箱未配置或密码显式置空时跳过；邮箱或用户名已被占用时跳过，
+        保证重复启动的幂等性，也不会劫持已有账户。
+        """
+        email = auth_settings.INIT_ADMIN_EMAIL
+        password = auth_settings.INIT_ADMIN_PASSWORD
+        if not email or not password:
+            return None
+
+        email = email.lower()
+        username = auth_settings.INIT_ADMIN_USERNAME
+        if await User.get_or_none(email=email) is not None:
+            return None
+        if await User.get_or_none(username=username) is not None:
+            return None
+
+        return await User.create(
+            email=email,
+            username=username,
+            password_hash=hash_password(password),
+        )

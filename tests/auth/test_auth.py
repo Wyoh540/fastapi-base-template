@@ -2,6 +2,11 @@
 
 from httpx import AsyncClient
 
+from backend.apps.auth.config import auth_settings
+from backend.apps.auth.models import User
+from backend.apps.auth.service import AuthService
+from backend.apps.auth.utils import verify_password
+
 SIGNUP_PAYLOAD = {
     "email": "alice@example.com",
     "username": "alice",
@@ -143,3 +148,59 @@ async def test_refresh_requires_a_token(client: AsyncClient) -> None:
 
     assert response.status_code == 401
     assert response.json()["code"] == 401
+
+
+async def test_admin_bootstrap_skips_when_unconfigured(client: AsyncClient) -> None:
+    assert await AuthService.ensure_admin() is None
+    assert await User.all().count() == 0
+
+
+async def test_admin_bootstrap_uses_the_default_password(client: AsyncClient, monkeypatch) -> None:
+    """仅配置邮箱时，使用默认口令 ``admin`` 创建管理员。"""
+    monkeypatch.setattr(auth_settings, "INIT_ADMIN_EMAIL", "root@example.com")
+
+    admin = await AuthService.ensure_admin()
+
+    assert admin is not None
+    assert admin.username == "admin"
+    assert verify_password("admin", admin.password_hash)
+
+
+async def test_admin_bootstrap_creates_the_configured_account(
+    client: AsyncClient, monkeypatch
+) -> None:
+    monkeypatch.setattr(auth_settings, "INIT_ADMIN_EMAIL", "root@example.com")
+    monkeypatch.setattr(auth_settings, "INIT_ADMIN_USERNAME", "root")
+    monkeypatch.setattr(auth_settings, "INIT_ADMIN_PASSWORD", "sup3r-s3cret")
+
+    admin = await AuthService.ensure_admin()
+
+    assert admin is not None
+    assert admin.email == "root@example.com"
+    assert admin.username == "root"
+    assert verify_password("sup3r-s3cret", admin.password_hash)
+
+
+async def test_admin_bootstrap_is_idempotent(client: AsyncClient, monkeypatch) -> None:
+    monkeypatch.setattr(auth_settings, "INIT_ADMIN_EMAIL", "root@example.com")
+    monkeypatch.setattr(auth_settings, "INIT_ADMIN_USERNAME", "root")
+    monkeypatch.setattr(auth_settings, "INIT_ADMIN_PASSWORD", "sup3r-s3cret")
+
+    first = await AuthService.ensure_admin()
+    second = await AuthService.ensure_admin()
+
+    assert first is not None
+    assert second is None  # 已存在时跳过，不重复创建
+    assert await User.all().count() == 1
+
+
+async def test_admin_bootstrap_does_not_hijack_existing_accounts(
+    client: AsyncClient, monkeypatch
+) -> None:
+    await client.post("/api/v1/auth/signup", json=SIGNUP_PAYLOAD)
+
+    monkeypatch.setattr(auth_settings, "INIT_ADMIN_EMAIL", SIGNUP_PAYLOAD["email"])
+    monkeypatch.setattr(auth_settings, "INIT_ADMIN_PASSWORD", "another-passw0rd")
+
+    assert await AuthService.ensure_admin() is None
+    assert await User.all().count() == 1
