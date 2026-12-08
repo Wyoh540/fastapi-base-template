@@ -679,6 +679,25 @@ async def documented_route():
 Will generate docs like this:
 ![FastAPI Generated Custom Response Docs](images/custom_responses.png "Custom Response Docs")
 
+### Choose a primary key type
+Three primary-key mixins live in `backend/models.py`; pick one per new table:
+```python
+from backend.models import BaseModel, SnowflakePrimaryKeyMixin, TimestampMixin
+
+class Order(SnowflakePrimaryKeyMixin, TimestampMixin, BaseModel):
+    class Meta:
+        table = "order"
+```
+
+| Mixin | ID shape | When to use |
+|---|---|---|
+| `UUIDPrimaryKeyMixin` | UUID v4 | Exposed resource IDs; cross-system unique, unordered |
+| `AutoIncrementPrimaryKeyMixin` | DB auto-increment `INT` | Internal single-DB tables; cheapest but enumerable |
+| `SnowflakePrimaryKeyMixin` | 64-bit `BIGINT`, app-generated | Sharding, or when the ID must exist before insert |
+
+Snowflake IDs are generated client-side by `backend/snowflake.py`, so they're known before the row hits the DB;
+give each deployed instance a distinct `SNOWFLAKE_WORKER_ID` (0..1023).
+
 ### Set DB keys naming conventions
 With Tortoise, the naming convention is enforced at the model level rather than through a metadata naming map:
 ```python

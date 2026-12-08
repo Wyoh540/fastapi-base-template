@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     # 默认关闭：schema 以迁移 CLI 为唯一来源；本地开启自动建表会让下次迁移报“表已存在”。
     AUTO_CREATE_TABLES: bool = False
 
+    # -- 雪花 ID ----------------------------------------------------------
+    # 机器码（0..1023）；多实例部署时各实例必须互不相同，否则会产生重复 ID。
+    SNOWFLAKE_WORKER_ID: int = Field(default=0, ge=0, le=1023)
+
     # -- 分页 ------------------------------------------------------------
     DEFAULT_PAGE_SIZE: int = 20
     MAX_PAGE_SIZE: int = 100

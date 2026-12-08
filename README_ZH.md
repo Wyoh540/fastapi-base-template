@@ -676,6 +676,27 @@ async def documented_route():
 
 <img src="images/custom_responses.png" width="400" height="auto">
 
+**按场景选用主键类型**
+
+`backend/models.py` 提供三种主键混入，新表按实际情况三选一：
+
+```python
+from backend.models import BaseModel, SnowflakePrimaryKeyMixin, TimestampMixin
+
+class Order(SnowflakePrimaryKeyMixin, TimestampMixin, BaseModel):
+    class Meta:
+        table = "order"
+```
+
+| 混入 | ID 形态 | 何时选用 |
+|---|---|---|
+| `UUIDPrimaryKeyMixin` | UUID v4 | 对外暴露的资源 ID；跨系统唯一但无序 |
+| `AutoIncrementPrimaryKeyMixin` | 数据库自增 `INT` | 单库写入的内部表；最省空间但可被枚举 |
+| `SnowflakePrimaryKeyMixin` | 64 位 `BIGINT`，应用侧生成 | 分库分表，或落库前就需要 ID |
+
+雪花 ID 由 `backend/snowflake.py` 在应用侧生成，**落库前即可拿到**；
+多实例部署时必须为每个实例配置互不相同的 `SNOWFLAKE_WORKER_ID`（0..1023）。
+
 **设置数据库键命名约定**
 
 使用 Tortoise 时，命名约定直接在模型层面落实，而不是通过元数据命名映射：

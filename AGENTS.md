@@ -283,6 +283,13 @@ async def create_post(payload: PostCreate, author_id: uuid.UUID) -> Post:
     return await Post.create(title=payload.title, author_id=author_id)
 ```
 
+### Primary key mixins — pick one per new table
+- `backend/models.py` ships three: `UUIDPrimaryKeyMixin` (UUID v4, the default),
+  `AutoIncrementPrimaryKeyMixin` (DB auto-increment `INT`), and
+  `SnowflakePrimaryKeyMixin` (app-generated 64-bit `BIGINT`, see `backend/snowflake.py`).
+- Snowflake: set a distinct `SNOWFLAKE_WORKER_ID` (0..1023) per deployed instance, or IDs collide.
+- Don't switch an existing table's mixin — that's a data migration, not a model edit.
+
 ### Naming conventions
 - `lower_case_snake`
 - Singular tables: `post`, `user`, `post_like`
@@ -483,6 +490,7 @@ seen agents introduce.
 | Per-request dep caching              | Default behavior — same `Depends(x)` runs once    |
 | Per-domain config                    | One `BaseSettings` subclass per domain            |
 | Custom datetime serialization        | `@field_serializer`                               |
+| Primary key per new table            | `UUIDPrimaryKeyMixin` / `AutoIncrementPrimaryKeyMixin` / `SnowflakePrimaryKeyMixin` |
 | Fire-and-forget short task           | `BackgroundTasks`                                 |
 | Reliable / scheduled / heavy task    | Celery / Arq / RQ                                 |
 | JWT decode                           | `PyJWT` (`import jwt`)                            |
